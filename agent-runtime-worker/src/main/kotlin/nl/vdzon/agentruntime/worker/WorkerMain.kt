@@ -179,18 +179,20 @@ fun main(args: Array<String>) {
                 SecretRedactor.configure(redactionValues(refreshed, config.claudeOauthToken) + listOfNotNull(config.mistralApiKey))
                 if (keysChanged) { register(); v2Executor.register() }
             }
+            // Zonder lopend werk houdt de worker doorlopend één vraag om werk open (long-polling): de
+            // server antwoordt zodra er een job is, dus die wordt vrijwel direct opgepakt. De oude
+            // v1-API wordt niet meer bevraagd; het wachten daarop hield v2-jobs tot vijf seconden op.
             val idle = slots.activeTotal() == 0
+            val asked = System.nanoTime()
             val claimedV2 = slots.claimPlan().firstNotNullOfOrNull { filter ->
-                v2Executor.claim(filter.jobKinds, filter.taskTypes, if (idle) 2 else 0)
+                v2Executor.claim(filter.jobKinds, filter.taskTypes, if (idle) IDLE_CLAIM_WAIT_SECONDS else 0)
             }
             if (claimedV2 != null) {
                 val slot = slots.classOf(claimedV2.job)
                 slots.acquire(slot)
                 pool.execute { try { v2Executor.execute(claimedV2) } finally { slots.release(slot) } }
-            } else if (slots.activeTotal() == 0 && providers.isNotEmpty()) {
-                val claimed = client.claim(ClaimRequest(bootId, capabilities, providers, emptySet(), 5))
-                if (claimed != null) executor.execute(claimed)
-            } else {
+            } else if (!idle || System.nanoTime() - asked < 500_000_000L) {
+                // Met lopend werk wacht de vraag niet, en een vraag die direct leeg terugkomt (v2 uit, alle plekken bezet) mag geen strakke lus worden.
                 Thread.sleep(1_000)
             }
         } catch (error: Exception) {
@@ -199,6 +201,12 @@ fun main(args: Array<String>) {
         }
     }
 }
+
+/**
+ * Hoe lang een vraag om werk openstaat als de worker niets te doen heeft. Korter dan de 25 seconden
+ * die de server toestaat en dan de time-outs van de HTTP-client (35 s) en de route ervoor.
+ */
+const val IDLE_CLAIM_WAIT_SECONDS = 20
 
 enum class WorkerSlotClass { APPLICATION, REPOSITORY, TRANSCRIPTION }
 
