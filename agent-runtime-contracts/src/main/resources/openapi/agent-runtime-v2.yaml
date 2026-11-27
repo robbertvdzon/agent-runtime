@@ -1276,6 +1276,19 @@ components:
         executionTimeoutSeconds: {type: integer, minimum: 30, maximum: 86400}
         transcription: {$ref: '#/components/schemas/TranscriptionOptions'}
         synthesis: {$ref: '#/components/schemas/SpeechSynthesisOptions'}
+        reasoning: {$ref: '#/components/schemas/ReasoningOptions'}
+
+    ReasoningOptions:
+      type: object
+      additionalProperties: false
+      description: |
+        Optional. How much the model reasons before it answers. Honoured by Claude subscription
+        workers (passed to the Claude CLI as its effort level); other engines ignore it. Without it
+        the provider CLI default applies. LOW suits short, factual structured answers where latency
+        matters; current Claude models cannot switch reasoning off entirely, only lower it.
+      required: [effort]
+      properties:
+        effort: {type: string, enum: [LOW, MEDIUM, HIGH]}
 
     TranscriptionOptions:
       type: object

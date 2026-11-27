@@ -141,7 +141,13 @@ data class CreateJobRequest(
     @field:Min(30) @field:Max(86_400) val executionTimeoutSeconds: Int = 3_600,
     @field:Valid val transcription: TranscriptionOptions? = null,
     @field:Valid val synthesis: SpeechSynthesisOptions? = null,
+    @get:JsonInclude(JsonInclude.Include.NON_NULL) @field:Valid val reasoning: ReasoningOptions? = null,
 )
+
+/** Hoeveel het model redeneert voordat het antwoordt; zonder keuze geldt de standaard van de provider-CLI. */
+enum class ReasoningEffort { LOW, MEDIUM, HIGH }
+
+data class ReasoningOptions(val effort: ReasoningEffort)
 
 data class TranscriptionOptions(
     @field:Pattern(regexp = "[a-z]{2}|auto") val language: String? = null,

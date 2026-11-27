@@ -456,6 +456,8 @@ ${if (artifactInstructions.isBlank()) "No output artifacts are declared." else "
         if (engine == "MISTRAL") command += listOf("-e", "MISTRAL_API_KEY")
         if (engine in setOf("MISTRAL", "OLLAMA")) command += listOf("-e", "AR_TIME_LIMIT_SECONDS=${Duration.between(Instant.now(), executionDeadline).seconds.coerceAtLeast(1)}")
         if (engine == "OLLAMA") command += listOf("-e", "AR_OLLAMA_BASE_URL=${config.ollamaBaseUrl}", "-e", "AR_OLLAMA_CONTEXT_WINDOW=${config.ollamaContextWindow}")
+        // Het gevraagde redeneerniveau; alleen de Claude-CLI kent het, andere engines negeren de variabele.
+        if (engine == "CLAUDE") claim.request.reasoning?.effort?.let { command += listOf("-e", "AR_REASONING_EFFORT=${it.name.lowercase()}") }
         command += listOf("-e", "AR_ENGINE=$engine", "-e", "AR_MODEL=${claim.job.execution.model}", "-e", "AR_JOB_KIND=${claim.job.jobKind.name}", "-e", "AR_OUTPUT_ATTEMPT=$agentRound", "-e", "AR_RESULT_FILE=/job/output/result.json", config.executionImage)
         val transcript = ExecutionTranscript(task.resolve("provider-$agentRound.log"), agentRound)
         val process = try {

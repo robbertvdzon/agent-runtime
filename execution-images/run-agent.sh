@@ -78,6 +78,11 @@ case "${AR_ENGINE:-}" in
       copy_credentials /credential-source /home/agent/.claude
     fi
     args=(-p --no-session-persistence --dangerously-skip-permissions --model "$AR_MODEL" --output-format stream-json --verbose --include-partial-messages)
+    # Het redeneerniveau van de job (low, medium of high). De omgevingsvariabele gaat voor op de
+    # instellingen van de CLI; zonder keuze blijft de standaard van de CLI gelden.
+    if [[ "${AR_REASONING_EFFORT:-}" =~ ^(low|medium|high)$ ]]; then
+      export CLAUDE_CODE_EFFORT_LEVEL="$AR_REASONING_EFFORT"
+    fi
     if [[ -s /job/input/response-schema.json ]]; then
       # De Claude-CLI kent de "$schema"-URI van draft 2020-12 niet en weigert het hele schema;
       # de server valideert het resultaat daarna nog steeds tegen het volledige schema.

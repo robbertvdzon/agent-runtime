@@ -38,6 +38,22 @@ class V2MediaAndParallelIntegrationTest(@Autowired private val mvc:MockMvc,@Auto
     }
 
     @Test
+    fun `the requested reasoning effort reaches the worker with the claim and stays out of jobs that do not ask for it`() {
+        val model="effort-${UUID.randomUUID()}";val capability=ExecutorCapability("anthropic",model,ExecutionMode.SUBSCRIPTION,setOf(TaskType.STRUCTURED_GENERATION))
+        val execution=ExecutionSelection("anthropic",model,ExecutionMode.SUBSCRIPTION)
+        val low=postJson("/v2/jobs",PNF,structured(execution).copy(reasoning=ReasoningOptions(ReasoningEffort.LOW)),202)
+        val worker="worker-${UUID.randomUUID()}";val boot=UUID.randomUUID().toString()
+        postJson("/v2/workers/register",WORKER,WorkerRegistrationRequest(worker,boot,setOf(capability),maxConcurrency=4),200)
+        val first=postJson("/v2/workers/$worker/claims",WORKER,ClaimRequest(boot,setOf(capability),0),200)
+        assertThat(first.path("job").path("id").asText()).isEqualTo(low.path("id").asText())
+        assertThat(first.path("request").path("reasoning").path("effort").asText()).isEqualTo("LOW")
+
+        postJson("/v2/jobs",PNF,structured(execution),202)
+        val second=postJson("/v2/workers/$worker/claims",WORKER,ClaimRequest(boot,setOf(capability),0),200)
+        assertThat(second.path("request").has("reasoning")).isFalse()
+    }
+
+    @Test
     fun `local mode is only valid for transcription with exactly one input`() {
         postJson("/v2/jobs",PNF,structured(ExecutionSelection("local","large-v3-turbo",ExecutionMode.LOCAL)),422)
         val transcription=CreateJobRequest(UUID.randomUUID().toString(),JobKind.APPLICATION_WORK,TaskType.TRANSCRIPTION,ExecutionSelection("local","large-v3-turbo",ExecutionMode.LOCAL),JobInput("Transcribeer."),OutputContract(null,listOf(OutputArtifactDeclaration("transcript",true,setOf("text/plain"),null))),transcription=TranscriptionOptions("nl"))

@@ -251,6 +251,19 @@ per job. De worker bepaalt MIME-type en SHA-256 en uploadt de bytes via de gefen
 server koppelt de onveranderlijke metadata aan het jobresultaat. Consumenten en beheerders halen een
 artifact via een afzonderlijke beveiligde downloadroute op.
 
+## Redeneerniveau per job
+
+Een job kan met `reasoning: {"effort": "LOW" | "MEDIUM" | "HIGH"}` opgeven hoeveel het model
+redeneert voordat het antwoordt. De worker geeft het niveau als `AR_REASONING_EFFORT` aan de
+execution-container; `run-agent.sh` zet het voor de Claude-CLI om naar `CLAUDE_CODE_EFFORT_LEVEL`.
+Andere engines negeren het veld. Zonder `reasoning` geldt de standaard van de CLI.
+
+`LOW` is bedoeld voor korte, feitelijke gestructureerde antwoorden waar wachttijd telt: bij een
+meting op 27 november 2026 besteedde Haiku 5.5 op het standaardniveau ongeveer 26 van de 45 seconden
+van een korte HKH-job aan redeneren. De huidige Claude-modellen kunnen redeneren niet helemaal
+uitzetten, alleen verlagen. Een server zonder dit veld weigert het (onbekende eigenschap); een
+oudere worker negeert het. Rol daarom eerst de server en de worker uit, daarna de consument.
+
 ## Attempts, leases en time-outs
 
 Een geschikte worker claimt een job via HTTPS-long-polling. De server maakt een attempt-ID en een
