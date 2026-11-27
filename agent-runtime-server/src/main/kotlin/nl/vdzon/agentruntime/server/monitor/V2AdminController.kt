@@ -406,7 +406,7 @@ class V2AdminController(
     private fun technicalName(view: nl.vdzon.agentruntime.contracts.v2.JobView) =
         "${view.tenantId}-${view.jobKind.name.lowercase().replace('_', '-')}-${view.id.take(8)}"
 
-    private fun preview(value: String): String = value.replace(Regex("\\s+"), " ").trim().take(AdminController.PREVIEW_CHARACTERS)
+    private fun preview(value: String): String = value.replace(Regex("\\s+"), " ").trim().take(PREVIEW_CHARACTERS)
     private fun encodeCursor(offset: Int): String = Base64.getUrlEncoder().withoutPadding()
         .encodeToString(offset.toString().toByteArray(StandardCharsets.UTF_8))
     private fun decodeCursor(cursor: String?): Int = runCatching {
@@ -425,6 +425,7 @@ class V2AdminController(
         .sortedWith(compareBy<CostValue> { it.currency }.thenBy { it.kind.name })
 
     companion object {
+        private const val PREVIEW_CHARACTERS = 240
         private val TERMINAL_STATUSES = setOf(JobStatus.SUCCEEDED, JobStatus.FAILED, JobStatus.CANCELLED)
     }
 }

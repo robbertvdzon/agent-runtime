@@ -151,13 +151,13 @@ request.
 - `APPLICATION_WORK`-uitvoer wordt door de server geparseerd en volledig tegen het aangevraagde
   JSON-schema gevalideerd.
 - Productie weigert `MOCKED`. Acceptatie accepteert uitsluitend `MOCKED` en blokkeert de volledige
-  `/v1/workers`-API, zodat een laptopworker zich daar niet kan registreren of jobs kan claimen.
+  `/v2/workers`-API, zodat een laptopworker zich daar niet kan registreren of jobs kan claimen.
 
 ## Bestandsgrenzen
 
-Inputattachments hebben veilige platte namen, toegestane MIME-types, hash- en magic-bytecontroles
-en standaardlimieten van 2 MB per bestand, 10 MB per job en tien bestanden. Outputartifacts zijn
-directe reguliere bestanden met maximaal 5 MB per bestand, 25 MB per job en 25 bestanden. Symlinks,
+Invoerobjecten worden vooraf geüpload met grootte en SHA-256 en zijn daarna onveranderlijk; een job
+verwijst naar maximaal vijftig objecten. Outputartifacts zijn directe reguliere bestanden die
+vooraf met naam, MIME-types en maximale grootte in de aanvraag zijn gedeclareerd. Symlinks,
 apparaten, padtraversal en bekende projectcredentialwaarden worden geweigerd.
 
 De managementlijsten bevatten alleen prompt-/outputpreviews, aantallen, bestandsmetadata en

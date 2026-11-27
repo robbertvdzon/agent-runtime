@@ -51,8 +51,6 @@ agent-runtime:
   lease-seconds: ${AR_LEASE_SECONDS:120}
   recovery-seconds: ${AR_RECOVERY_SECONDS:1800}
   max-attempts: ${AR_MAX_ATTEMPTS:3}
-  default-priority: ${AR_DEFAULT_PRIORITY:50}
-  max-output-attempts: ${AR_MAX_OUTPUT_ATTEMPTS:3}
   product-factory-environment-prefixes: ${AR_PRODUCT_FACTORY_ENVIRONMENT_PREFIXES:PF,HKH,HKH_AUTOPILOT,PERSONAL_FEED,ROBBERTS_ASSISTENT,SF,PVDD}
   software-factory-environment-prefixes: ${AR_SOFTWARE_FACTORY_ENVIRONMENT_PREFIXES:SF,PF,HKH,HKH_AUTOPILOT,PERSONAL_FEED,ROBBERTS_ASSISTENT,PVDD}
   hkh-autopilot-environment-prefixes: ${AR_HKH_AUTOPILOT_ENVIRONMENT_PREFIXES:HKH_AUTOPILOT}
@@ -72,7 +70,6 @@ agent-runtime:
   personal-news-feed-environment-prefixes: ${AR_PERSONAL_NEWS_FEED_ENVIRONMENT_PREFIXES:PERSONAL_FEED}
   personal-news-feed-providers: ${AR_PERSONAL_NEWS_FEED_PROVIDERS:CODEX,CLAUDE,MOCKED,LOCAL,ELEVENLABS}
   personal-news-feed-models: ${AR_PERSONAL_NEWS_FEED_MODELS:*}
-  transcript-max-bytes-per-job: ${AR_TRANSCRIPT_MAX_BYTES_PER_JOB:10485760}
   object-store-path: ${AR_OBJECT_STORE_PATH:${java.io.tmpdir}/agent-runtime-objects}
   object-max-bytes: ${AR_OBJECT_MAX_BYTES:2147483648}
   job-input-max-bytes: ${AR_JOB_INPUT_MAX_BYTES:5368709120}

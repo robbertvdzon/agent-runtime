@@ -60,13 +60,6 @@ class WorkerSupportTest {
     }
 
     @Test
-    fun `claude subscription token does not require a credential directory`() {
-        assertThat(ClaudeProviderAdapter(null, "subscription-oauth-value").credentials()).isNull()
-        assertThatThrownBy { ClaudeProviderAdapter(null, null).credentials() }
-            .isInstanceOf(JobFailure::class.java)
-    }
-
-    @Test
     fun `credential policy distinguishes secrets from ordinary project configuration`() {
         assertThat(ProjectCredentialPolicy.isSensitive("PF__PASSWORD", "value")).isTrue()
         assertThat(ProjectCredentialPolicy.isSensitive("PF__OPENSHIFT_KUBECONFIG_BASE64", "value")).isTrue()
@@ -97,19 +90,6 @@ class WorkerSupportTest {
         val selectedPassword = selectedSensitiveValues(listOf("PF__PASSWORD"), credentials)
         assertThat(selectedPassword).containsExactly("robbert")
         assertThat(SecretRedactor.contains("worker robberts-macbook is online", selectedPassword)).isTrue()
-    }
-
-    @Test
-    fun `journal encrypts fencing token and can recover claim`(@TempDir root: Path) {
-        val mapper = jacksonObjectMapper().registerModule(JavaTimeModule())
-        val request = CreateJobRequest(JobKind.APPLICATION_WORK, "idem", Provider.CODEX, "model", "do it")
-        val view = JobView("11111111-1111-1111-1111-111111111111", "product-factory", JobKind.APPLICATION_WORK, "idem", Provider.CODEX, "model", JobStatus.RUNNING, "LEASED", 1, 3, 50, null, null, null, null, Instant.now(), Instant.now(), null)
-        val claim = ClaimedJob(view, "attempt", "plain-fencing-token", Instant.now().plusSeconds(120), Instant.now().plusSeconds(3600), request)
-        val journal = WorkerJournal(root, mapper)
-        journal.save(JournalEntry(claim))
-        val raw = root.resolve("journal/${view.id}.journal").readText()
-        assertThat(raw).doesNotContain("plain-fencing-token")
-        assertThat(journal.entries().single().claim.fencingToken).isEqualTo("plain-fencing-token")
     }
 
     @Test

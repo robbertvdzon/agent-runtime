@@ -26,8 +26,6 @@ data class RuntimeProperties(
     var leaseSeconds: Long = 120,
     var recoverySeconds: Long = 1800,
     var maxAttempts: Int = 3,
-    var defaultPriority: Int = 50,
-    var maxOutputAttempts: Int = 3,
     var productFactoryEnvironmentPrefixes: String = "PF,HKH,HKH_AUTOPILOT,PERSONAL_FEED,ROBBERTS_ASSISTENT,SF",
     var softwareFactoryEnvironmentPrefixes: String = "SF,PF,HKH,HKH_AUTOPILOT,PERSONAL_FEED,ROBBERTS_ASSISTENT",
     var hkhAutopilotEnvironmentPrefixes: String = "HKH_AUTOPILOT",
@@ -47,11 +45,6 @@ data class RuntimeProperties(
     var personalNewsFeedEnvironmentPrefixes: String = "PERSONAL_FEED",
     var personalNewsFeedProviders: String = "CODEX,CLAUDE,MOCKED",
     var personalNewsFeedModels: String = "*",
-    var inputAttachmentMaxBytes: Long = 2L * 1024 * 1024,
-    var jobInputAttachmentMaxBytes: Long = 10L * 1024 * 1024,
-    var artifactMaxBytes: Long = 5L * 1024 * 1024,
-    var jobArtifactMaxBytes: Long = 75L * 1024 * 1024,
-    var transcriptMaxBytesPerJob: Long = 10L * 1024 * 1024,
     var objectStorePath: String = "${System.getProperty("java.io.tmpdir")}/agent-runtime-objects",
     var objectMaxBytes: Long = 2L * 1024 * 1024 * 1024,
     var jobInputMaxBytes: Long = 5L * 1024 * 1024 * 1024,
@@ -104,11 +97,6 @@ data class RuntimeProperties(
         require(leaseSeconds in 30..900)
         require(recoverySeconds in leaseSeconds..86_400)
         require(maxAttempts in 1..10)
-        require(defaultPriority in 0..100)
-        require(maxOutputAttempts in 1..3)
-        require(inputAttachmentMaxBytes in 1..10L * 1024 * 1024)
-        require(jobInputAttachmentMaxBytes in inputAttachmentMaxBytes..50L * 1024 * 1024)
-        require(transcriptMaxBytesPerJob in 1L * 1024 * 1024..100L * 1024 * 1024)
         require(objectMaxBytes in 1..2L * 1024 * 1024 * 1024)
         require(jobInputMaxBytes >= objectMaxBytes && jobOutputMaxBytes >= objectMaxBytes)
         require(objectStoreMinFreeBytes >= 0)

@@ -1,6 +1,7 @@
 # Specificatie: uitbreidbare Agent Runtime
 
-Status: geïmplementeerde v2-baseline
+Status: geïmplementeerde v2-baseline. De migratie is afgerond: de `/v1`-API waar dit document als
+compatibiliteitslaag naar verwijst is op 2026-11-27 verwijderd.
 Scope: uitsluitend de Agent Runtime; migratie van consumerapplicaties valt buiten dit document.
 
 ## 1. Doel
@@ -1094,7 +1095,7 @@ operationeel zijn getest.
 ## 16. Referenties
 
 - Geïmplementeerd volledig v2-contract: [`agent-runtime-v2.yaml`](../agent-runtime-contracts/src/main/resources/openapi/agent-runtime-v2.yaml)
-- Huidig contract: [`agent-runtime-v1.yaml`](../agent-runtime-contracts/src/main/resources/openapi/agent-runtime-v1.yaml)
+- Het eerdere `agent-runtime-v1.yaml` is met de v1-API verwijderd.
 - Huidige Kotlin-contracten: [`Contracts.kt`](../agent-runtime-contracts/src/main/kotlin/nl/vdzon/agentruntime/contracts/Contracts.kt)
 - Huidige uitvoering en bytebuffering: [`WorkerMain.kt`](../agent-runtime-worker/src/main/kotlin/nl/vdzon/agentruntime/worker/WorkerMain.kt)
 - Huidige databaseopslag: [`V1__agent_runtime.sql`](../agent-runtime-server/src/main/resources/db/migration/V1__agent_runtime.sql) en

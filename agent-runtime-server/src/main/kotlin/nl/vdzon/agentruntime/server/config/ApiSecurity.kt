@@ -27,7 +27,7 @@ class ApiSecurity(private val properties: RuntimeProperties, private val adminAu
             response.writer.write("{\"code\":\"NOT_FOUND\",\"message\":\"Not found.\"}")
             return
         }
-        if (!properties.workerApiEnabled && (path == "/v1/workers" || path.startsWith("/v1/workers/") || path.startsWith("/v2/workers/"))) {
+        if (!properties.workerApiEnabled && path.startsWith("/v2/workers/")) {
             response.status = 404
             response.contentType = MediaType.APPLICATION_JSON_VALUE
             response.writer.write("{\"code\":\"NOT_FOUND\",\"message\":\"Not found.\"}")

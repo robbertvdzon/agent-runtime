@@ -7,14 +7,14 @@
 | Acceptatie | Alleen `MOCKED` | Uit | `agent-runtime-acceptance` | H2 in-memory | `agent-runtime-acceptance.vdzonsoftware.nl` |
 | Productie | `CODEX`, `CLAUDE` | Aan | `agent-runtime` | PostgreSQL op 5 GiB PVC | `agent-runtime.vdzonsoftware.nl` |
 
-Acceptatie weigert Codex en Claude, blokkeert `/v1/workers` en verliest H2-data bij een nieuwe pod.
+Acceptatie weigert Codex en Claude, blokkeert `/v2/workers` en verliest H2-data bij een nieuwe pod.
 De overlay zet alle consumerallowlists expliciet op `MOCKED`; de server weigert te starten als de
 acceptatieconfiguratie die grens verruimt of de worker-API activeert. Productie weigert
 mockuitvoering en bewaart data in PostgreSQL.
 
 Cloudflare beëindigt publieke HTTPS en bereikt de OpenShift-route via HTTP. De routes gebruiken
 `insecureEdgeTerminationPolicy: Allow` om een redirectlus achter de proxy te voorkomen. Beide
-omgevingen gebruiken dezelfde serverartifact en hetzelfde `/v1`-contract.
+omgevingen gebruiken dezelfde serverartifact en hetzelfde `/v2`-contract.
 
 ## OpenShift-secrets
 
@@ -44,7 +44,8 @@ PvdD gebruikt eveneens een zelfstandige consumentcredential en mag uitsluitend
 `APPLICATION_WORK` met environmentprefix `PVDD` aanvragen. `AR_PVDD_TOKEN` is het productietoken;
 `AR_PVDD_ACCEPTANCE_TOKEN` bestaat alleen in de lokale sealbron en wordt bij sealing als
 `AR_PVDD_TOKEN` in namespace `agent-runtime-acceptance` geplaatst. Acceptance staat uitsluitend
-de v1-combinatie `MOCKED`/`mock-model` en de v2-combinatie `mock`/`mock`/`MOCK` toe; productie
+de combinatie `mock`/`mock`/`MOCK` toe (de modelallowlist bevat daarnaast nog het vroegere
+`mock-model`); productie
 vereist expliciete echte providers en modellen.
 
 ## CI en releaseketen

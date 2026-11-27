@@ -1,15 +1,13 @@
 package nl.vdzon.agentruntime.server
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import nl.vdzon.agentruntime.contracts.CreateJobRequest
-import nl.vdzon.agentruntime.contracts.JobKind
-import nl.vdzon.agentruntime.contracts.Provider
-import nl.vdzon.agentruntime.contracts.WorkerRegistrationRequest
-import nl.vdzon.agentruntime.contracts.v2.CreateJobRequest as CreateV2JobRequest
+import nl.vdzon.agentruntime.contracts.v2.CreateJobRequest
+import nl.vdzon.agentruntime.contracts.v2.ExecutorCapability
+import nl.vdzon.agentruntime.contracts.v2.WorkerRegistrationRequest
 import nl.vdzon.agentruntime.contracts.v2.ExecutionMode
 import nl.vdzon.agentruntime.contracts.v2.ExecutionSelection
 import nl.vdzon.agentruntime.contracts.v2.JobInput
-import nl.vdzon.agentruntime.contracts.v2.JobKind as V2JobKind
+import nl.vdzon.agentruntime.contracts.v2.JobKind
 import nl.vdzon.agentruntime.contracts.v2.OutputContract
 import nl.vdzon.agentruntime.contracts.v2.TaskType
 import nl.vdzon.agentruntime.contracts.v2.CreateMockFixtureRequest
@@ -47,36 +45,19 @@ class AcceptancePolicyIntegrationTest(
 ) {
     @Test
     fun `acceptance only accepts mocked jobs`() {
-        val mocked = request(Provider.MOCKED)
-        mvc.perform(post("/v1/jobs").bearer(PRODUCT_TOKEN).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(mocked)))
-            .andExpect(status().isAccepted)
-        mvc.perform(
-            post("/v1/jobs").bearer(HKH_AUTOPILOT_TOKEN).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsBytes(request(Provider.MOCKED)))
-        ).andExpect(status().isAccepted)
-        mvc.perform(
-            post("/v1/jobs").bearer(HKH_TOKEN).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsBytes(request(Provider.MOCKED)))
-        ).andExpect(status().isAccepted)
-        mvc.perform(
-            post("/v1/jobs").bearer(PVDD_TOKEN).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsBytes(request(Provider.MOCKED).copy(
-                    model = "mock-model",
-                    environmentKeys = listOf("PVDD__ACCEPTANCE_BASE_URL"),
-                )))
-        ).andExpect(status().isAccepted)
-        mvc.perform(
-            post("/v2/jobs").bearer(PVDD_TOKEN).contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsBytes(v2MockRequest()))
-        ).andExpect(status().isAccepted)
+        listOf(PRODUCT_TOKEN, HKH_AUTOPILOT_TOKEN, HKH_TOKEN, PVDD_TOKEN).forEach { token ->
+            mvc.perform(
+                post("/v2/jobs").bearer(token).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(mockRequest()))
+            ).andExpect(status().isAccepted)
+        }
 
-        listOf(Provider.CODEX, Provider.CLAUDE).forEach { provider ->
+        listOf(ExecutionSelection("openai", "gpt-5.6-sol", ExecutionMode.SUBSCRIPTION), ExecutionSelection("anthropic", "claude-opus-4-8", ExecutionMode.SUBSCRIPTION)).forEach { execution ->
             val response = mvc.perform(
-                post("/v1/jobs").bearer(PRODUCT_TOKEN).contentType(MediaType.APPLICATION_JSON)
-                    .content(mapper.writeValueAsBytes(request(provider)))
-            ).andExpect(status().isBadRequest).andReturn().response
-            assertThat(mapper.readTree(response.contentAsString).path("code").asText())
-                .isEqualTo("PROVIDER_FORBIDDEN_IN_ACCEPTANCE")
+                post("/v2/jobs").bearer(PRODUCT_TOKEN).contentType(MediaType.APPLICATION_JSON)
+                    .content(mapper.writeValueAsBytes(mockRequest().copy(execution = execution)))
+            ).andExpect(status().is4xxClientError).andReturn().response
+            assertThat(mapper.readTree(response.contentAsString).path("code").asText()).isEqualTo("EXECUTION_NOT_ALLOWED")
         }
     }
 
@@ -85,12 +66,10 @@ class AcceptancePolicyIntegrationTest(
         val registration = WorkerRegistrationRequest(
             workerId = "acceptance-worker",
             bootId = UUID.randomUUID().toString(),
-            capabilities = setOf("application-work"),
-            providers = setOf(Provider.CODEX),
-            models = setOf("test-model"),
+            executors = setOf(ExecutorCapability("openai", "gpt-5.6-sol", ExecutionMode.SUBSCRIPTION, setOf(TaskType.STRUCTURED_GENERATION))),
         )
         val response = mvc.perform(
-            post("/v1/workers/register").bearer(WORKER_TOKEN).contentType(MediaType.APPLICATION_JSON)
+            post("/v2/workers/register").bearer(WORKER_TOKEN).contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(registration))
         ).andExpect(status().isNotFound).andReturn().response
         assertThat(mapper.readTree(response.contentAsString).path("code").asText()).isEqualTo("NOT_FOUND")
@@ -101,7 +80,7 @@ class AcceptancePolicyIntegrationTest(
         val fixture=CreateMockFixtureRequest("product-factory",UUID.randomUUID().toString(),result=mapper.readTree("""{"text":"ok"}"""))
         mvc.perform(post("/v2/test-control/mocks").bearer(PRODUCT_TOKEN).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(fixture))).andExpect(status().isForbidden)
         mvc.perform(post("/v2/test-control/mocks").bearer(TEST_CONTROL_TOKEN).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(fixture))).andExpect(status().isOk)
-        mvc.perform(post("/v2/jobs").bearer(TEST_CONTROL_TOKEN).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(v2MockRequest()))).andExpect(status().isForbidden)
+        mvc.perform(post("/v2/jobs").bearer(TEST_CONTROL_TOKEN).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(mockRequest()))).andExpect(status().isForbidden)
     }
 
     @Test
@@ -146,17 +125,9 @@ class AcceptancePolicyIntegrationTest(
         }.hasMessage("Acceptance HKH Autopilot may only allow MOCKED.")
     }
 
-    private fun request(provider: Provider) = CreateJobRequest(
+    private fun mockRequest() = CreateJobRequest(
+        idempotencyKey = UUID.randomUUID().toString(),
         jobKind = JobKind.APPLICATION_WORK,
-        idempotencyKey = UUID.randomUUID().toString(),
-        provider = provider,
-        model = "test-model",
-        prompt = "Return a test answer",
-    )
-
-    private fun v2MockRequest() = CreateV2JobRequest(
-        idempotencyKey = UUID.randomUUID().toString(),
-        jobKind = V2JobKind.APPLICATION_WORK,
         taskType = TaskType.STRUCTURED_GENERATION,
         execution = ExecutionSelection("mock", "mock", ExecutionMode.MOCK),
         input = JobInput("Return the required JSON."),

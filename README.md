@@ -148,7 +148,7 @@ die expliciete lijst claimt hij voor die provider geen v2-job. De Runtime kiest 
 #### Mistral voor HKH
 
 Mistral is beschikbaar via `/v2` voor uitsluitend tenant `hkh`, `APPLICATION_WORK`,
-`STRUCTURED_GENERATION` en `SUBSCRIPTION`. Andere tenants, v1, repositorywerk en API-fallback
+`STRUCTURED_GENERATION` en `SUBSCRIPTION`. Andere tenants, repositorywerk en API-fallback
 zijn uitgesloten. De consumer kiest `vendorId=mistral`, `model=glm-5-3`, `mode=SUBSCRIPTION`.
 HKH krijgt de combinatie via `/v2/execution-options` zodra een geschikte worker registreert.
 Bestaande HKH-keuzes voor Codex/Claude blijven beschikbaar; de runtime kiest geen ander model.
@@ -165,7 +165,7 @@ Vibe-abonnementslogin; de runtime kan aan een key niet zien hoe Mistral hem fact
 De key gaat uitsluitend als environmentvariable naar de geselecteerde executioncontainer;
 geen persoonlijk Vibe-profiel, Keychain, MCP-configuratie of sessiehistorie wordt gemount.
 De key wordt geredigeerd en in resultaten/artifacts geblokkeerd. De server ontvangt hem niet.
-Een worker met uitsluitend deze Mistral-configuratie kan zonder v1-provider starten.
+Een worker met uitsluitend deze Mistral-configuratie kan zonder Codex- of Claude-credentials starten.
 
 Het execution-image bevat Vibe **3.0.2** en een eigen adapter. Die begrenst model-output op
 65.536 tokens, de sessie op 3.500.000 tokens en 60 modelbeurten, en gebruikt de harde jobdeadline.
@@ -292,12 +292,8 @@ launchctl bootout gui/$(id -u)/nl.vdzon.agent-runtime.worker
 ## API
 
 Het externe contract staat in
-[`agent-runtime-v1.yaml`](agent-runtime-contracts/src/main/resources/openapi/agent-runtime-v1.yaml)
-en gebruikt `/v1`. Deze API blijft beschikbaar voor bestaande consumers.
-
-Het nieuwe contract staat in
 [`agent-runtime-v2.yaml`](agent-runtime-contracts/src/main/resources/openapi/agent-runtime-v2.yaml)
-en gebruikt `/v2`. Iedere AI-job kiest expliciet `vendorId`, `model`, `mode` en `taskType`; er is
+en gebruikt `/v2`. De eerdere `/v1`-API is verwijderd; die routes antwoorden met `404`. Iedere AI-job kiest expliciet `vendorId`, `model`, `mode` en `taskType`; er is
 geen model-fallback. `STRUCTURED_GENERATION` retourneert altijd een klein JSON-object. Grote tekst,
 markdown, audio en andere bestanden lopen vooraf via `POST /v2/uploads`, hervatbare `PATCH`-chunks
 en `POST /v2/uploads/{uploadId}/complete`. Een succesvolle `result.json` bevat de metadata en
@@ -339,18 +335,16 @@ is. Een lege diff blijft `NO_CHANGES` zonder `verificationResult`.
 
 Belangrijkste consumentenroutes:
 
-- `POST /v1/jobs`;
-- `GET /v1/jobs` en `GET /v1/jobs/{jobId}`;
-- `GET /v1/jobs/{jobId}/events`;
-- `GET /v1/jobs/{jobId}/result`;
-- `GET /v1/jobs/{jobId}/artifacts/{artifactId}`;
-- `POST /v1/jobs/{jobId}/cancel`;
-- `GET /v1/environment-keys?project=PROJECT`.
+- `POST /v2/uploads` met de bijbehorende `PATCH`- en `complete`-routes;
+- `POST /v2/jobs` en `GET /v2/jobs/{jobId}`;
+- `GET /v2/jobs/{jobId}/events` en `GET /v2/jobs/{jobId}/event-stream`;
+- `GET /v2/jobs/{jobId}/result` en `GET /v2/jobs/{jobId}/attempts`;
+- `POST /v2/jobs/{jobId}/cancel`;
+- `GET /v2/execution-options` en `GET /v2/environment-keys?project=PROJECT`.
 
-Een aanvraag bevat één complete `prompt`. Tenant, toegestane jobsoort, provider-, model- en
-projectprefixpolicy volgen uit het authenticatietoken. Inputattachments staan begrensd als Base64
-in de aanvraag. Outputartifacts zijn echte bestanden en worden via afzonderlijke beveiligde routes
-geladen.
+Tenant, toegestane jobsoort, vendor-, model- en projectprefixpolicy volgen uit het
+authenticatietoken. Invoerbestanden worden vooraf geüpload en outputartifacts zijn echte bestanden;
+de bytes lopen via afzonderlijke beveiligde routes.
 
 Zie [Jobs en uitvoering](docs/jobs-en-uitvoering.md) voor het volledige gedrag van beide
 jobsoorten, credentials, taakdirectory, outputvalidatie en retries.

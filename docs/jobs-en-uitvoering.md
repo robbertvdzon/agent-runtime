@@ -6,50 +6,51 @@ wijzigen en laat de worker de wijziging committen en publiceren.
 
 ## Aanvraag
 
-Een consument maakt een job met `POST /v1/jobs`. Het actuele contract staat in
-[`agent-runtime-v1.yaml`](../agent-runtime-contracts/src/main/resources/openapi/agent-runtime-v1.yaml).
-De server weigert onbekende velden.
+Een consument maakt een job met `POST /v2/jobs`. Het contract staat in
+[`agent-runtime-v2.yaml`](../agent-runtime-contracts/src/main/resources/openapi/agent-runtime-v2.yaml);
+er is geen andere API-versie. De server weigert onbekende velden.
 
 ```json
 {
-  "jobKind": "APPLICATION_WORK",
   "idempotencyKey": "product-session-action-123",
-  "provider": "CODEX",
-  "model": "gpt-5.6-sol",
-  "prompt": "Volledige, zelfstandige opdracht met alle benodigde context.",
-  "responseSchema": {
-    "type": "object",
-    "required": ["answer"],
-    "properties": {
-      "answer": {"type": "string"}
-    }
+  "jobKind": "APPLICATION_WORK",
+  "taskType": "STRUCTURED_GENERATION",
+  "execution": {"vendorId": "openai", "model": "gpt-5.6-sol", "mode": "SUBSCRIPTION"},
+  "input": {
+    "instruction": "Lees de opdracht uit invoerobject prompt en retourneer JSON volgens het schema.",
+    "objects": [
+      {"objectId": "0b6f0c1e-5f0e-4d43-9c0a-0f6a1d2b3c4d", "name": "prompt", "role": "PROMPT"}
+    ]
+  },
+  "output": {
+    "resultSchema": {
+      "type": "object",
+      "required": ["answer"],
+      "properties": {"answer": {"type": "string"}}
+    },
+    "artifacts": [
+      {"name": "screenshot", "required": false, "mimeTypes": ["image/png"], "maxBytes": 5242880}
+    ]
   },
   "executionTimeoutSeconds": 3600,
-  "environmentKeys": [
-    "PF__TEST_USERNAME",
-    "PF__TEST_PASSWORD"
-  ],
-  "attachments": [
-    {
-      "filename": "huidige-pagina.png",
-      "mimeType": "image/png",
-      "contentBase64": "..."
-    }
-  ]
+  "environmentKeys": ["PF__TEST_USERNAME", "PF__TEST_PASSWORD"]
 }
 ```
 
-`jobKind`, `idempotencyKey`, `provider`, `model` en `prompt` zijn verplicht. De request kan verder
-een JSON-schema, een harde uitvoeringstime-out, environmentkeynamen, maximaal tien attachments en
-jobsoortspecifieke repositorygegevens bevatten. Dezelfde idempotency key binnen dezelfde tenant
-levert dezelfde job terug. Hergebruik met een andere request geeft een conflict.
+`idempotencyKey`, `jobKind`, `taskType`, `execution`, `input` en `output` zijn verplicht. De
+aanvraag kan verder een harde uitvoeringstime-out, environmentkeynamen, een `reasoning`-niveau en
+jobsoortspecifieke repositorygegevens bevatten. Grote invoer staat niet in de aanvraag: de
+consument uploadt bestanden vooraf via `POST /v2/uploads`, hervatbare `PATCH`-chunks en
+`POST /v2/uploads/{uploadId}/complete`, en verwijst er met `input.objects` naar. Dezelfde
+idempotency key binnen dezelfde tenant levert dezelfde job terug. Hergebruik met een andere request
+geeft een conflict.
 
-De server leidt tenant, toegestane jobsoort, provider-, model- en projectprefixpolicy af uit het
+De server leidt tenant, toegestane jobsoort, vendor-, model- en projectprefixpolicy af uit het
 bearertoken. Attempts, retrylimiet en prioriteit zijn serverwaarden en staan niet in de request.
 
 ## `APPLICATION_WORK`
 
-`APPLICATION_WORK` gebruikt één complete prompt. Een optionele `repositorySnapshot` geeft de agent
+`APPLICATION_WORK` gebruikt één complete opdracht. Een optionele `repositorySnapshot` geeft de agent
 read-only context uit een publieke GitHub-repository op een exacte commit-SHA:
 
 ```json
@@ -73,9 +74,6 @@ validatiefouten. Er zijn maximaal drie duurzame outputpogingen. Een geaccepteerd
 pas definitief nadat alle artifacts zijn geüpload.
 
 ## `REPOSITORY_WORK`
-
-De onderstaande beschrijving geldt voor het nieuwe `/v2`-contract. Het bestaande `/v1`-contract
-blijft voor oude consumers ongewijzigd.
 
 `REPOSITORY_WORK` bevat een `repositoryCheckout` met een geregistreerde alias en een remote branch
 die de consumer al heeft aangemaakt:
@@ -175,8 +173,7 @@ Namen volgen `PROJECT__NAAM`. Beide bestanden zijn gitignored, reguliere bestand
 en alleen leesbaar door de eigenaar (`0600`). De worker registreert uitsluitend namen bij de
 server. Waarden komen niet in de request, queue, catalogus, events of monitor.
 
-`GET /v1/environment-keys?project=HKH` doet dit voor v1-workers;
-`GET /v2/environment-keys?project=HKH` gebruikt uitsluitend v2-workerregistraties. Beide geven de
+`GET /v2/environment-keys?project=HKH` geeft op basis van de workerregistraties de
 voor de consument zichtbare namen, actuele beschikbaarheid, het aantal passende online workers en
 `lastSeenAt`. Een job wordt alleen geclaimd
 door een worker die alle gevraagde namen heeft geregistreerd.
@@ -215,7 +212,7 @@ Iedere echte attempt krijgt deze indeling:
 ├── input/
 │   ├── prompt.md
 │   ├── response-schema.json
-│   └── attachments/
+│   └── objects/<naam>/content
 ├── secrets/
 │   └── secrets.env
 ├── docs/
@@ -235,21 +232,20 @@ verbiedt het kopiëren van waarden uit `/job/secrets/secrets.env` naar providerr
 transcripten, resultaten of artifacts. Autorisatie blijft technisch begrensd door serverpolicy,
 geselecteerde credentials, mounts en de publicatiegrens van de worker.
 
-## Attachments en artifacts
+## Invoerobjecten en artifacts
 
-Inputattachments worden als Base64 in de jobaanvraag aangeleverd en als bytes in de Runtime
-bewaard. Toegestaan zijn PNG, JPEG, WebP, PDF, tekst en JSON. Bestandsnamen zijn plat en veilig.
-De standaardlimieten zijn 2 MB per bestand, 10 MB per job en maximaal tien bestanden. Voor formats
-met herkenbare magic bytes controleert de server dat inhoud en MIME-type overeenkomen.
+Invoer staat als onveranderlijke objecten in de objectstore van de Runtime. De consument uploadt
+ieder bestand vooraf met grootte en SHA-256 en geeft het in `input.objects` een logische naam en
+een rol; een job bevat maximaal vijftig objecten. De worker downloadt ze naar
+`/job/input/objects/<naam>/content`. De opdracht verwijst naar een object wanneer de agent het
+moet lezen.
 
-De worker materialiseert inputattachments onder `/job/input/attachments` en controleert opnieuw
-naam, hash, type en grootte. De prompt verwijst naar een bestand wanneer de agent het moet lezen.
-
-De agent schrijft outputartifacts rechtstreeks onder `/job/output/artifacts`. Alleen directe,
-reguliere bestanden worden verzameld. Er gelden maximaal 25 bestanden, 5 MB per bestand en 25 MB
-per job. De worker bepaalt MIME-type en SHA-256 en uploadt de bytes via de gefencete worker-API. De
-server koppelt de onveranderlijke metadata aan het jobresultaat. Consumenten en beheerders halen een
-artifact via een afzonderlijke beveiligde downloadroute op.
+De aanvraag declareert in `output.artifacts` welke bestanden de job mag opleveren, elk met een
+logische naam, toegestane MIME-types, een optionele maximale grootte en of het verplicht is. De
+agent schrijft een artifact naar `/job/output/artifacts/<naam>`. De worker uploadt alleen
+gedeclareerde, directe, reguliere bestanden via de gefencete worker-API. De server koppelt de
+onveranderlijke metadata met download-URL aan het jobresultaat. Consumenten en beheerders halen de
+bytes via een afzonderlijke beveiligde downloadroute op.
 
 ## Redeneerniveau per job
 
@@ -299,11 +295,10 @@ modelredenering wordt niet opgevraagd of gereconstrueerd.
 
 ## Centrale mocks
 
-In `LOCAL` en `ACCEPTANCE` kan provider `MOCKED` een vooraf geregistreerde server-side respons
-gebruiken. De mock doorloopt dezelfde jobopslag, JSON-normalisatie, schemavalidatie,
-outputpogingen en resultaatroutes zonder worker, lease of container. Acceptatie accepteert geen
-`CODEX`- of `CLAUDE`-jobs en de worker-API retourneert daar not-found. `PRODUCTION` weigert
-`MOCKED`.
+In `LOCAL` en `ACCEPTANCE` gebruikt uitvoering `mock`/`mock`/`MOCK` een vooraf via
+`/v2/test-control/mocks` geregistreerde server-side fixture. De mock doorloopt dezelfde jobopslag,
+schemavalidatie en resultaatroutes zonder worker, lease of container. Acceptatie accepteert geen
+andere uitvoering en de worker-API retourneert daar not-found. `PRODUCTION` weigert mockuitvoering.
 
 ## Uitvoeringstoegang tot applicaties
 

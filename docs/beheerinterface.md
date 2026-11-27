@@ -195,8 +195,9 @@ GET  /v2/management/consumers?from=&until=
 GET  /v2/management/usage/summary?from=&until=&groupBy=TENANT,VENDOR,MODEL,MODE,TASK_TYPE
 ```
 
-De oude `/v1/management`-routes blijven tijdelijk beschikbaar voor compatibiliteit, maar de
-beheerinterface toont uitsluitend v2-jobs, v2-workers en v2-statistieken. Alle managementroutes
+De overige `/v1/management`-routes zijn met de v1-API verwijderd. Alleen de login
+(`/v1/auth/config`, `/v1/auth/google`) en `GET /v1/management/environment` dragen nog het oude
+padvoorvoegsel, omdat de beheerinterface ze onder die naam aanroept. Alle managementroutes
 gebruiken dezelfde adminidentiteit.
 
 ## Vormgeving en toegankelijkheid

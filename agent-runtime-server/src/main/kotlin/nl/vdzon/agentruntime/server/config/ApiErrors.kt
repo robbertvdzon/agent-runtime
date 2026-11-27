@@ -38,6 +38,11 @@ class ApiErrors(private val metrics: MeterRegistry) {
     fun responseStatus(error: ResponseStatusException) = ResponseEntity.status(error.statusCode)
         .body(ErrorResponse("AUTHENTICATION_FAILED", error.reason ?: "Authentication failed."))
 
+    /** Een onbekende route, zoals de verwijderde v1-API, is een clientfout en geen serverstoring. */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException::class, org.springframework.web.HttpRequestMethodNotSupportedException::class)
+    fun notFound(error: Exception): ResponseEntity<ErrorResponse> = ResponseEntity.status(HttpStatus.NOT_FOUND)
+        .body(ErrorResponse("NOT_FOUND", "Not found."))
+
     @ExceptionHandler(Exception::class)
     fun unexpected(error: Exception): ResponseEntity<ErrorResponse> {
         logger.error("Unexpected request failure", error)

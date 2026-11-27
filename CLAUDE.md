@@ -6,7 +6,7 @@ documentatie vormen één versie en worden samen bijgewerkt.
 
 ## Vaste platformgrenzen
 
-- Nieuwe consumenten gebruiken `/v2` (`agent-runtime-v2.yaml`); `/v1` blijft alleen voor bestaande consumenten.
+- Alle consumenten en de worker gebruiken `/v2` (`agent-runtime-v2.yaml`); de `/v1`-job-API is verwijderd.
 - `APPLICATION_WORK` levert een betrouwbaar JSON-resultaat en artifacts op.
 - `REPOSITORY_WORK` gebruikt een lokale repositoryalias; alleen de worker commit en publiceert.
 - Agent Runtime beheert queue, attempts, leases, heartbeats, fencing, retries, deadlines, events,
