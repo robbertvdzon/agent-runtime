@@ -24,3 +24,4 @@ patches:
     \ \"\"}"
 - path: backend-memory.yaml
 - path: central-postgres-patch.yaml
+- path: mcp-disabled.yaml

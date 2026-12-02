@@ -246,6 +246,10 @@ class V2JobService(private val properties:RuntimeProperties,private val jobs:V2J
             if(existing.request!=request) throw ApiException("IDEMPOTENCY_CONFLICT","The idempotency key already represents a different request.",HttpStatus.CONFLICT)
             return existing
         }
+        if (tenantId == "chatgpt-mcp" && (request.environmentKeys.isNotEmpty() || request.repositorySnapshot != null ||
+            request.execution.mode != ExecutionMode.SUBSCRIPTION || request.execution.vendorId !in setOf("openai", "anthropic"))) {
+            throw ApiException("MCP_EXECUTION_NOT_ALLOWED", "MCP only permits subscription agents without project credentials or snapshots.", HttpStatus.FORBIDDEN)
+        }
         validateSelection(tenantId,request)
         validator.validateSchema(request.output.resultSchema)
         if(request.taskType in setOf(TaskType.STRUCTURED_GENERATION,TaskType.REPOSITORY_AGENT) && request.output.resultSchema==null) throw ApiException("RESULT_SCHEMA_REQUIRED","Structured and repository jobs require resultSchema.")
@@ -394,9 +398,16 @@ class V2JobService(private val properties:RuntimeProperties,private val jobs:V2J
         val checkout = request.repositoryCheckout
         if (checkout != null && request.repositorySnapshot != null) throw ApiException("INVALID_REPOSITORY_CHECKOUT", "repositorySnapshot and repositoryCheckout are mutually exclusive.")
         if (checkout != null) {
-            if (tenantId != "software-factory") throw ApiException("REPOSITORY_ALIAS_NOT_ALLOWED", "Only software-factory may request repositoryCheckout.", HttpStatus.FORBIDDEN)
+            if (tenantId !in setOf("software-factory", "chatgpt-mcp")) throw ApiException("REPOSITORY_ALIAS_NOT_ALLOWED", "Tenant may not request repositoryCheckout.", HttpStatus.FORBIDDEN)
             if (checkout.alias !in properties.allowedRepositoryAliases(tenantId)) throw ApiException("REPOSITORY_ALIAS_NOT_ALLOWED", "Repository alias is outside the tenant policy.", HttpStatus.FORBIDDEN)
             if (!validBranch(checkout.branch)) throw ApiException("INVALID_REPOSITORY_CHECKOUT", "Branch name is not a valid Git branch.")
+            val createFromBranch = checkout.createFromBranch
+            if (createFromBranch != null && (tenantId != "chatgpt-mcp" || !validBranch(createFromBranch) || !checkout.branch.matches(Regex("mcp/[a-f0-9]{24}")))) {
+                throw ApiException("INVALID_REPOSITORY_CHECKOUT", "Branch provisioning is restricted to MCP work branches.", HttpStatus.FORBIDDEN)
+            }
+            if (tenantId == "chatgpt-mcp" && (!checkout.branch.matches(Regex("mcp/[a-f0-9]{24}")) || request.environmentKeys.isNotEmpty() || request.verification?.mode != VerificationMode.REPOSITORY_CONFIG)) {
+                throw ApiException("INVALID_REPOSITORY_CHECKOUT", "MCP requires an isolated work branch, repository verification and no project credentials.", HttpStatus.FORBIDDEN)
+            }
         }
         val verification = request.verification
         if (verification != null && checkout == null) throw ApiException("INVALID_VERIFICATION", "verification requires repositoryCheckout.")

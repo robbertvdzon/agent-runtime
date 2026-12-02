@@ -40,3 +40,4 @@ patches:
 - path: central-postgres-patch.yaml
 - path: ar_prod-retired-database.yaml
 - path: retired-backup-patch.yaml
+- path: mcp.yaml

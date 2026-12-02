@@ -94,6 +94,9 @@ data class RepositoryCheckout(
     @field:Pattern(regexp = "[a-z][a-z0-9-]{0,99}") val alias: String,
     @field:NotBlank @field:Size(max = 240) val branch: String,
     val publicationMode: RepositoryPublicationMode,
+    /** Alleen de MCP-tenant: worker maakt een ontbrekende mcp/-branch vanaf deze remote branch. */
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Size(max = 240) val createFromBranch: String? = null,
 )
 
 data class RepositoryResult(

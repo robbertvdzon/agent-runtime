@@ -27,9 +27,26 @@ class V2RepositorySupport(private val repositoryAliases: Map<String, String>) {
     fun checkout(checkout: RepositoryCheckout, workspace: Path, workRoot: Path): V2RepositoryState {
         val url = repositoryAliases[checkout.alias]
             ?: throw JobFailure("UNKNOWN_REPOSITORY_ALIAS", "Worker does not know repository alias ${checkout.alias}.", false)
-        val remoteHead = remoteHead(url, checkout.branch, workRoot)
-            ?: throw JobFailure("REMOTE_BRANCH_NOT_FOUND", "The configured remote branch does not exist.", false)
-        execute(listOf("git", "clone", "--branch", checkout.branch, "--single-branch", "--", url, workspace.toString()), workRoot, 300, "GIT_CLONE_FAILED", true)
+        val createFromBranch = checkout.createFromBranch
+        var remoteHead = remoteHead(url, checkout.branch, workRoot)
+        if (remoteHead == null && createFromBranch != null) {
+            if (!checkout.branch.matches(Regex("mcp/[a-f0-9]{24}"))) throw JobFailure("INVALID_REPOSITORY_CHECKOUT", "Only MCP work branches may be provisioned.", false)
+            execute(listOf("git", "check-ref-format", "--branch", createFromBranch), workRoot, 30, "INVALID_REPOSITORY_CHECKOUT", false)
+            execute(listOf("git", "clone", "--branch", createFromBranch, "--single-branch", "--", url, workspace.toString()), workRoot, 300, "GIT_CLONE_FAILED", true)
+            val base = execute(listOf("git", "rev-parse", "HEAD"), workspace, 30).trim()
+            execute(listOf("git", "checkout", "-b", checkout.branch), workspace, 30)
+            // Lease met een lege verwachte waarde: alleen aanmaken, nooit een bestaande branch overschrijven.
+            val created = run(listOf("git", "push", "--force-with-lease=refs/heads/${checkout.branch}:", "origin", "HEAD:refs/heads/${checkout.branch}"), workspace, 180)
+            remoteHead = remoteHead(url, checkout.branch, workRoot)
+            if (created.exitCode != 0 && remoteHead == null) throw JobFailure("GIT_PUSH_FAILED", "MCP branch could not be provisioned.", true)
+            if (remoteHead != base) throw JobFailure("BRANCH_CHANGED", "The MCP branch changed while being provisioned.", false)
+            execute(listOf("git", "remote", "set-branches", "origin", checkout.branch), workspace, 30)
+            execute(listOf("git", "fetch", "origin", "refs/heads/${checkout.branch}:refs/remotes/origin/${checkout.branch}"), workspace, 120)
+            execute(listOf("git", "branch", "--set-upstream-to=origin/${checkout.branch}", checkout.branch), workspace, 30)
+        } else {
+            if (remoteHead == null) throw JobFailure("REMOTE_BRANCH_NOT_FOUND", "The configured remote branch does not exist.", false)
+            execute(listOf("git", "clone", "--branch", checkout.branch, "--single-branch", "--", url, workspace.toString()), workRoot, 300, "GIT_CLONE_FAILED", true)
+        }
         val branch = execute(listOf("git", "branch", "--show-current"), workspace, 30).trim()
         val upstream = execute(listOf("git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"), workspace, 30).trim()
         val head = execute(listOf("git", "rev-parse", "HEAD"), workspace, 30).trim()

@@ -424,3 +424,9 @@ na afronding van actieve jobs. Controleer daarna de runtimecatalogus: HKH kan Ol
 voor onderzoek en/of schrijven kiezen. Begin met een beperkt HKH-tekstbudget.
 
 Zie [lokale modellen](local-models/README.md) voor modelkeuze en proefopzet.
+
+## ChatGPT via OAuth-MCP
+
+De afzonderlijke, optionele [MCP-koppeling](docs/mcp-koppeling.md) laat ChatGPT status lezen en
+Codex/Claude-opdrachten starten. Robberts assistent houdt zijn eigen koppeling voor persoonlijke
+gegevens. Codewerk gebruikt een geïsoleerde werkbranch en de bestaande repositorycontroles.

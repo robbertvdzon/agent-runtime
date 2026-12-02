@@ -39,6 +39,7 @@ data class RuntimeProperties(
     var productFactoryModels: String = "*",
     var softwareFactoryModels: String = "*",
     var softwareFactoryRepositoryAliases: String = "software-factory,agent-runtime,test-repository,pvdd,hkh,hkh-autopilot,product-factory,personal-news-feed,robberts-assistent",
+    var mcpRepositoryAliases: String = "",
     var hkhAutopilotModels: String = "*",
     var hkhModels: String = "*",
     var pvddModels: String = "gpt-5.6-sol",
@@ -117,6 +118,7 @@ data class RuntimeProperties(
     }.split(',').map(String::trim).filter(String::isNotBlank).toSet()
 
     fun allowedProviders(tenantId: String): Set<String> = when (tenantId) {
+        "chatgpt-mcp" -> "CODEX,CLAUDE"
         "product-factory" -> productFactoryProviders
         "software-factory" -> softwareFactoryProviders
         "hkh-autopilot" -> hkhAutopilotProviders
@@ -139,9 +141,11 @@ data class RuntimeProperties(
         return "*" in configured || model in configured
     }
 
-    fun allowedRepositoryAliases(tenantId: String): Set<String> = if (tenantId == "software-factory") {
-        softwareFactoryRepositoryAliases.split(',').map(String::trim).filter(String::isNotBlank).toSet()
-    } else emptySet()
+    fun allowedRepositoryAliases(tenantId: String): Set<String> = when (tenantId) {
+        "software-factory" -> softwareFactoryRepositoryAliases
+        "chatgpt-mcp" -> mcpRepositoryAliases
+        else -> ""
+    }.split(',').map(String::trim).filter(String::isNotBlank).toSet()
 
     fun consumerTokens(): Map<String, String> = linkedMapOf(
         "product-factory" to productFactoryToken,
