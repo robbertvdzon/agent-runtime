@@ -6,7 +6,7 @@ spec:
   template:
     metadata:
       annotations:
-        mcp.config.vdzon.nl/revision: "448596b600171dc7"
+        mcp.config.vdzon.nl/revision: "775dc04f431c6bab"
     spec:
       containers:
         - name: server
