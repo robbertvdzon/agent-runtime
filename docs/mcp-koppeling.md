@@ -9,7 +9,9 @@ Status 2 december 2026: PR #9 is gemerged, alle 127 Maven-tests slagen, de produ
 is groen en image `sha-cbdfb9b` is gepubliceerd. De nieuwe worker-JAR is op macbook-server
 geïnstalleerd en online bevestigd. De echte ChatGPT-callback voor deze resource is
 `https://chatgpt.com/connector/oauth/Qcfu4LGBNGKp`; het clientgeheim blijft onveranderd.
-De ChatGPT-app moet nog door de eigenaar worden verbonden en van scopes voorzien. De
+De productie-uitrol is gezond bevestigd: resource-/autorisatiemetadata geven 200 en een
+anonieme MCP-aanroep geeft 401 met de juiste resourcechallenge. De actieve pod gebruikt de
+echte callback. De ChatGPT-app moet nog door de eigenaar worden verbonden en van scopes voorzien. De
 configrevisie op de podtemplate zorgt dat callback-/secretwijzigingen ook een rollout starten.
 
 ## Functies en grenzen
