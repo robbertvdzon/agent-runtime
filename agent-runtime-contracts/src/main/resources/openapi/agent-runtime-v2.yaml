@@ -2316,6 +2316,11 @@ components:
           maxLength: 240
           description: Existing remote branch; additionally validated with git check-ref-format --branch semantics.
         publicationMode: {$ref: '#/components/schemas/RepositoryPublicationMode'}
+        createFromBranch:
+          type: string
+          minLength: 1
+          maxLength: 240
+          description: Only the authenticated chatgpt-mcp tenant may request creation of a missing mcp/ work branch. The worker provisions it from this remote base branch before agent execution, without exposing publication credentials to the agent.
 
     RepositoryResult:
       type: object

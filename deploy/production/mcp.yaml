@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-runtime-server
+spec:
+  template:
+    spec:
+      containers:
+        - name: server
+          envFrom:
+            - secretRef: {name: agent-runtime-secrets}
+            - secretRef: {name: agent-runtime-mcp, optional: true}
+          env:
+            - name: AR_MCP_REPOSITORY_ALIASES
+              value: software-factory,agent-runtime,test-repository,pvdd,hkh,hkh-autopilot,product-factory,personal-news-feed,robberts-assistent

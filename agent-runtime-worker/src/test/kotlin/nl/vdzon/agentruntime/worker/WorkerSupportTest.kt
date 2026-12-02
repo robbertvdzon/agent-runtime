@@ -264,6 +264,36 @@ class WorkerSupportTest {
         assertThat(support.load(root)).isInstanceOf(VerificationConfigLoad.Invalid::class.java)
     }
 
+    @Test
+    fun `MCP branch is created from base once and retry preserves published work`(@TempDir root: Path) {
+        val fixture = gitFixture(root)
+        val support = V2RepositorySupport(mapOf("test-repository" to fixture.remote.toString()))
+        val checkout = RepositoryCheckout("test-repository", "mcp/" + "a".repeat(24), RepositoryPublicationMode.COMMIT_AND_PUSH, "main")
+        val workspace = root.resolve("mcp-first")
+        val state = support.checkout(checkout, workspace, root)
+        assertThat(workspace.resolve("story.txt").exists()).isFalse()
+        assertThat(state.branch).isEqualTo(checkout.branch)
+        workspace.resolve("implemented.txt").writeText("MCP code\n")
+        val publication = support.prepareCommit(checkout, state, workspace, "mcp-test")
+        support.push(checkout, state, workspace)
+        val retry = root.resolve("mcp-retry")
+        val second = support.checkout(checkout, retry, root)
+        assertThat(second.checkoutCommitSha).isEqualTo(publication.commitSha)
+        assertThat(retry.resolve("implemented.txt").readText()).isEqualTo("MCP code\n")
+        assertThat(git(root, "--git-dir=" + fixture.remote, "rev-parse", "refs/heads/main").trim()).isEqualTo(state.checkoutCommitSha)
+    }
+
+    @Test
+    fun `branch provisioning refuses non MCP targets and absent bases`(@TempDir root: Path) {
+        val fixture = gitFixture(root)
+        val support = V2RepositorySupport(mapOf("test-repository" to fixture.remote.toString()))
+        assertThatThrownBy { support.checkout(RepositoryCheckout("test-repository", "feature/not-mcp", RepositoryPublicationMode.COMMIT_AND_PUSH, "main"), root.resolve("bad"), root) }
+            .isInstanceOf(JobFailure::class.java).extracting("code").isEqualTo("INVALID_REPOSITORY_CHECKOUT")
+        assertThatThrownBy { support.checkout(RepositoryCheckout("test-repository", "mcp/" + "b".repeat(24), RepositoryPublicationMode.COMMIT_AND_PUSH, "absent"), root.resolve("missing-base"), root) }
+            .isInstanceOf(JobFailure::class.java).extracting("code").isEqualTo("GIT_CLONE_FAILED")
+        assertThat(git(root, "--git-dir=" + fixture.remote, "branch", "--list", "mcp/*")).isBlank()
+    }
+
     private data class GitFixture(val remote:Path,val branch:String,val initialStorySha:String)
 
     private fun gitFixture(root:Path):GitFixture {
