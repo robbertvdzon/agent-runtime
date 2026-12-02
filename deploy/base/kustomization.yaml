@@ -6,4 +6,4 @@ resources:
 images:
   - name: ghcr.io/robbertvdzon/agent-runtime-server
     newName: ghcr.io/robbertvdzon/agent-runtime-server
-    newTag: sha-51d6ff9b163ed6e79bb54eb2b2311eacb9c64635
+    newTag: sha-cbdfb9ba6bbb2e320bea890a1dda762ecaf4fbc6
