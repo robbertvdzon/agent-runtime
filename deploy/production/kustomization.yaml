@@ -5,6 +5,7 @@ resources:
 - ../base
 - namespace.yaml
 - sealed-secret.yaml
+- sealed-secret-mcp.yaml
 - route.yaml
 - postgres-serviceaccount.yaml
 - postgres-pvc.yaml

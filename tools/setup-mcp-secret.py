@@ -8,6 +8,8 @@ uv run tools/setup-mcp-secret.py --owner ... --callback https://chatgpt.com/conn
 Maakt alleen lokale bestanden. Past niets in het cluster toe. Toont geen geheimen.
 """
 import argparse
+import hashlib
+import re
 import base64
 import json
 import os
@@ -55,4 +57,12 @@ assert cert.is_file()
 sealed = subprocess.run(["kubeseal", "--cert", str(cert), "--format", "yaml"], input=json.dumps(secret), text=True, capture_output=True, check=True)
 output = root / "deploy/production/sealed-secret-mcp.yaml"
 output.write_text(sealed.stdout)
+patch = root / "deploy/production/mcp.yaml"
+revision = hashlib.sha256(sealed.stdout.encode()).hexdigest()[:16]
+manifest = patch.read_text()
+if "mcp.config.vdzon.nl/revision:" in manifest:
+    manifest = re.sub(r'mcp.config.vdzon.nl/revision: \"?[^\n\"]+\"?', 'mcp.config.vdzon.nl/revision: "' + revision + '"', manifest)
+else:
+    manifest = manifest.replace("  template:\n    spec:", "  template:\n    metadata:\n      annotations:\n        mcp.config.vdzon.nl/revision: \"" + revision + "\"\n    spec:")
+patch.write_text(manifest)
 print("Afzonderlijke SealedSecret gemaakt. Geen clusterwijziging. Clientgeheim blijft uitsluitend in het genegeerde bestand .keys/mcp-chatgpt-client.env (0600).")

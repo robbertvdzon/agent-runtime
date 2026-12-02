@@ -4,6 +4,9 @@ metadata:
   name: agent-runtime-server
 spec:
   template:
+    metadata:
+      annotations:
+        mcp.config.vdzon.nl/revision: "448596b600171dc7"
     spec:
       containers:
         - name: server

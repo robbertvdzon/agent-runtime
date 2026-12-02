@@ -5,6 +5,13 @@ beheert banklezen, notities en assistentgesprekken. Agent Runtime start Codex/Cl
 bestaande altijd draaiende worker. Desktop Commander is hiervoor niet nodig. Er zit geen extra
 AI-model voor routering tussen ChatGPT en de gekozen Codex/Claude-opdracht.
 
+Status 2 december 2026: PR #9 is gemerged, alle 127 Maven-tests slagen en de nieuwe worker-JAR
+is op macbook-server geïnstalleerd en online bevestigd. De productieconfiguratie wordt via
+GitOps gepubliceerd. De ChatGPT-app is nog niet verbonden: de tijdelijke callback
+`https://chatgpt.com/connector/oauth/pending-runtime` moet eerst door de echte callback uit
+het ChatGPT-formulier worden vervangen. Daarmee is nog geen werkende OAuth-grant mogelijk.
+De configrevisie op de podtemplate zorgt dat callback-/secretwijzigingen ook een rollout starten.
+
 ## Functies en grenzen
 
 - `agents_catalog`: beschikbare abonnementsmodellen en toegestane repositoryaliassen.
