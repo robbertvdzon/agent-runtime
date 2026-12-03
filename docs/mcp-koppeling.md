@@ -5,14 +5,33 @@ beheert banklezen, notities en assistentgesprekken. Agent Runtime start Codex/Cl
 bestaande altijd draaiende worker. Desktop Commander is hiervoor niet nodig. Er zit geen extra
 AI-model voor routering tussen ChatGPT en de gekozen Codex/Claude-opdracht.
 
-Status 2 december 2026: PR #9 is gemerged, alle 127 Maven-tests slagen, de productie-CI
+Status 3 december 2026: PR #9 is gemerged, alle 127 Maven-tests slagen, de productie-CI
 is groen en image `sha-cbdfb9b` is gepubliceerd. De nieuwe worker-JAR is op macbook-server
 geïnstalleerd en online bevestigd. De echte ChatGPT-callback voor deze resource is
 `https://chatgpt.com/connector/oauth/Qcfu4LGBNGKp`; het clientgeheim blijft onveranderd.
 De productie-uitrol is gezond bevestigd: resource-/autorisatiemetadata geven 200 en een
 anonieme MCP-aanroep geeft 401 met de juiste resourcechallenge. De actieve pod gebruikt de
-echte callback. De ChatGPT-app moet nog door de eigenaar worden verbonden en van scopes voorzien. De
-configrevisie op de podtemplate zorgt dat callback-/secretwijzigingen ook een rollout starten.
+echte callback. Robbert heeft de ChatGPT-app **Robberts Agent Runtime** verbonden met
+`agents:read`, `agents:run` en `agents:cancel`. Plugin-id:
+`plugin_asdk_app_6b10fe3d9d748191a1784c62616edd55`.
+De configrevisie op de podtemplate zorgt dat callback-/secretwijzigingen ook een rollout starten.
+
+## Bevestigde verbindingstest
+
+Op 3 december 2026 startte ChatGPT via de echte OAuth-MCP-koppeling één Codex-opdracht,
+na `agents_catalog`. Request-id `mcp-smoke-20261203-01`, Runtime-job
+`4e62695d-81bb-486c-8b52-9eeede579db7`, model `gpt-6-sol`, modus `SUBSCRIPTION`.
+`agents_status` gaf `SUCCEEDED` / `COMPLETED` met het exacte resultaat
+`{"summary":"MCP_CODEX_OK_20261203"}`. De management-API bevestigde dezelfde job en uitkomst.
+Er was geen repository of inputbestand meegegeven. De test gebruikte geen persoonlijke data.
+
+Ook Claude is via hetzelfde ChatGPT-gesprek daadwerkelijk gestart en voltooid:
+request-id `mcp-smoke-20261203-claude-01`, Runtime-job
+`98bae19d-064d-4247-a203-89ad22d4d399`, model `claude-sonnet-5-5`, modus `SUBSCRIPTION`.
+Uitkomst `SUCCEEDED` / `COMPLETED`, exact `{"summary":"MCP_CLAUDE_OK_20261203"}`;
+onafhankelijk bevestigd via de management-API. Voor beide tests is `agents_start` eenmaal
+aangeroepen. Dit bevestigt starten, uitvoeren en resultaat terughalen; er is geen live
+codewijziging, Git-publicatie, annulering of Pixel-spraaktest met deze tweede koppeling gedaan.
 
 ## Functies en grenzen
 
