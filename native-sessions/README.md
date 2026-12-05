@@ -120,3 +120,11 @@ Op 5 december 2026 zijn op macbook-server beide providers gestart en vervolgd vi
 native API; de mTLS REST-route heeft van beide een verwacht synthetisch antwoord ontvangen.
 Dezelfde REST-start tweemaal leverde hetzelfde sessie-id op. UI-zichtbaarheid en echte reboot
 waren bij deze documentatiestand nog niet bevestigd.
+
+## Enige publieke MCP-ingang
+
+De productie-MCP in Agent Runtime is expliciet uitgezet via `AR_MCP_ENABLED=false`.
+ChatGPT gebruikt de OAuth-MCP van Robberts assistent; die roept deze native service via
+wederzijdse TLS aan. Op 5 december zijn via de echte ChatGPT-connector een Codex- en een
+Claude-sessie gestart en teruggelezen. De gewone Runtime-v2-jobdienst en haar consumenten
+blijven bestaan, onder andere voor domein-AI in bestaande applicaties.

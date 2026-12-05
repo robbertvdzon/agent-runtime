@@ -4,15 +4,9 @@ metadata:
   name: agent-runtime-server
 spec:
   template:
-    metadata:
-      annotations:
-        mcp.config.vdzon.nl/revision: "775dc04f431c6bab"
     spec:
       containers:
         - name: server
-          envFrom:
-            - secretRef: {name: agent-runtime-secrets}
-            - secretRef: {name: agent-runtime-mcp, optional: true}
+          # ChatGPT gebruikt uitsluitend de MCP van Robberts assistent.
           env:
-            - name: AR_MCP_REPOSITORY_ALIASES
-              value: software-factory,agent-runtime,test-repository,pvdd,hkh,hkh-autopilot,product-factory,personal-news-feed,robberts-assistent
+            - {name: AR_MCP_ENABLED, value: "false"}
