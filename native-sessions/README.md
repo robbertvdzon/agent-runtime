@@ -41,6 +41,8 @@ groene build of deployment. Codex-persistsnapshots kunnen tijdelijk achterlopen:
 - Alle mutaties vereisen `requestId`; SQLite claimt vóór uitvoering. Zelfde opdracht-id geeft
   hetzelfde antwoord; gewijzigde argumenten worden geweigerd. Onzekere uitvoer wordt niet
   stilzwijgend opnieuw uitgevoerd. Begin dan niet met een nieuwe id: lees eerst de toestand.
+- Handmatig een API-beheerde Claude-chat elders hervatten is niet betrouwbaar te detecteren.
+  Gebruik eerst de expliciete idle UI-overdracht; start niet tegelijk een eigen CLI/UI-schrijver.
 - Alleen gebruikers-/assistenttekst naar de assistent, geen verborgen redenering of ruwe
   tooluitvoer. Secretfiltering is best effort; bewaar geen secrets in codeagentgesprekken.
 - Goedkeuringen zijn afzonderlijke acties. Toon de concrete vraag en vraag menselijke
