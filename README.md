@@ -430,3 +430,7 @@ Zie [lokale modellen](local-models/README.md) voor modelkeuze en proefopzet.
 De afzonderlijke, optionele [MCP-koppeling](docs/mcp-koppeling.md) laat ChatGPT status lezen en
 Codex/Claude-opdrachten starten. Robberts assistent houdt zijn eigen koppeling voor persoonlijke
 gegevens. Codewerk gebruikt een geïsoleerde werkbranch en de bestaande repositorycontroles.
+
+## Native sessiebediening
+
+De zelfstandige, met wederzijdse TLS beveiligde REST-adapter voor native Codex-/Claude Code-sessies staat in [native-sessions](native-sessions/README.md). De bestaande Runtime-jobdienst blijft afzonderlijk bestaan.

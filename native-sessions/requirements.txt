@@ -1,0 +1,4 @@
+claude-agent-sdk==0.2.190
+websockets==16.1.1
+cryptography==51.0.1
+jsonschema==4.26.0

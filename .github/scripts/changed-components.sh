@@ -11,13 +11,14 @@ if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
   base=$(git hash-object -t tree /dev/null)
 fi
 changed=$(git diff --name-only "$base" HEAD)
-for component in java ui execution deploy server; do
+for component in java ui execution deploy server native; do
   case "$component" in
     java) pattern='^(pom.xml|agent-runtime-(contracts|server|worker)/|\.github/)' ;;
     ui) pattern='^(monitor-ui/|\.github/)' ;;
     execution) pattern='^(execution-images/|\.github/)' ;;
     deploy) pattern='^(deploy/|\.github/)' ;;
     server) pattern='^(pom.xml|Dockerfile|\.dockerignore|agent-runtime-(contracts|server)/|\.github/)' ;;
+    native) pattern='^(native-sessions/|\.github/)' ;;
   esac
   component_changes="$changed"
   if [[ "$component" == server && -f deploy/base/kustomization.yaml ]]; then

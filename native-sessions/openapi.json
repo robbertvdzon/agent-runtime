@@ -1,0 +1,629 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Robberts native sessies",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "serviceCertificate": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "serviceCertificate": {
+        "type": "mutualTLS"
+      }
+    },
+    "schemas": {
+      "start": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "engine": {
+            "enum": [
+              "codex",
+              "claude"
+            ]
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "requestId",
+          "engine",
+          "project",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "message": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "expectedTurnId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "required": [
+          "requestId",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "interrupt": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "turnId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "reply": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "decision": {
+            "enum": [
+              "accept",
+              "decline",
+              "cancel"
+            ]
+          },
+          "answers": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "handoff": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "project_create": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "project": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$"
+          }
+        },
+        "required": [
+          "requestId",
+          "project"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "paths": {
+    "/native/v1/capabilities": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        }
+      }
+    },
+    "/native/v1/projects": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        }
+      }
+    },
+    "/native/v1/projects/create": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/project_create"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/native/v1/sessions": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/native/v1/sessions/start": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/start"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/native/v1/sessions/{engine}/{sessionId}": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/native/v1/sessions/{engine}/{sessionId}/message": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/message"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/native/v1/sessions/{engine}/{sessionId}/interrupt": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/interrupt"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/native/v1/sessions/{engine}/{sessionId}/handoff": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/handoff"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/native/v1/approvals": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/native/v1/approvals/{engine}/{approvalId}/reply": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Uitkomst of ontvangst; lees de echte sessiestatus"
+          },
+          "400": {
+            "description": "Ongeldige argumenten"
+          },
+          "403": {
+            "description": "Verkeerde service-identiteit of geweigerde actie"
+          },
+          "404": {
+            "description": "Onbekende route/sessie"
+          },
+          "409": {
+            "description": "Conflict, extern schrijverschap of onzekere uitkomst"
+          },
+          "503": {
+            "description": "Provider of uitkomst niet bevestigd; niet automatisch opnieuw starten"
+          }
+        },
+        "parameters": [
+          {
+            "name": "engine",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "approvalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/reply"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

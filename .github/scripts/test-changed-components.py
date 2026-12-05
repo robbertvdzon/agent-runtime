@@ -69,10 +69,14 @@ class ChangesTest(unittest.TestCase):
         self.commit('agent-runtime-worker/src/example.kt', 'worker')
         self.assertEqual(self.select(), {'java'})
 
+    def test_native_sessions_are_checked_without_rebuilding_the_job_service(self):
+        self.commit('native-sessions/native_api.py', 'native service')
+        self.assertEqual(self.select(), {'native'})
+
     def test_manual_checks_everything_and_pr_uses_target(self):
         self.commit('monitor-ui/lib/example.dart', 'ui')
         self.assertEqual(self.select('pull_request'), {'ui'})
-        self.assertEqual(self.select('workflow_dispatch'), {'java', 'ui', 'execution', 'deploy', 'server'})
+        self.assertEqual(self.select('workflow_dispatch'), {'java', 'ui', 'execution', 'deploy', 'server', 'native'})
 
 if __name__ == '__main__':
     unittest.main()
