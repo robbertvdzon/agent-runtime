@@ -67,8 +67,9 @@ ghcr.io/robbertvdzon/agent-runtime-execution:main
 ghcr.io/robbertvdzon/agent-runtime-execution:tree-<execution-images-tree-id>
 ```
 
-De execution-image wordt native voor `linux/arm64` gebouwd (Docker op Apple Silicon). De serverimage gebruikt
-`linux/amd64`.
+De execution-image wordt per architectuur native gebouwd: `linux/arm64` voor Docker op Apple Silicon en
+`linux/amd64` voor Intel-servers. De tussentags `tree-<id>-arm64` en `tree-<id>-amd64` worden tot één
+manifest `tree-<id>` samengevoegd. De serverimage gebruikt `linux/amd64`.
 
 Nadat de benodigde images beschikbaar zijn, past de workflow `deploy/base/kustomization.yaml` aan naar de
 immutable servertag en pusht een `[skip ci]`-systeemcommit naar `main`. Daardoor ontstaat geen
@@ -168,6 +169,10 @@ nieuwe versie wanneer actieve jobs zijn afgerond; `install` herstart de worker.
 
 Controleer dit gedrag met `bash deploy/macos/test-immutable-worker-jar.sh`.
 
+De Linux-installer `deploy/linux/install-worker-service.sh` gebruikt dezelfde immutable JAR-map en
+start de worker als systemd-user-service. Het account heeft linger nodig om bij het opstarten te
+starten en dezelfde UID als de user in de execution-image; zie de README.
+
 ## Ophalen van immutable serverimages
 
 De releasepipeline pint de server op `sha-<commit>`. De deployment gebruikt daarom
@@ -182,7 +187,7 @@ De verificatiejob test gewijzigde onderdelen en bouwt de serverimage één keer.
 heeft gebouwd en getest: er draait geen tweede Maven-build binnen Docker. De volledige
 `Dockerfile` blijft beschikbaar voor lokale builds uit broncode. Pas na
 alle controles publiceert dezelfde job het geladen Docker-resultaat onder `sha-<commit>`.
-De server blijft `linux/amd64`; de execution-image gebruikt `ubuntu-24.04-arm`, zonder QEMU.
+De server blijft `linux/amd64`; de execution-image bouwt op `ubuntu-24.04-arm` en `ubuntu-24.04`, zonder QEMU.
 Beide hebben een eigen GitHub Actions Docker-cache met `mode=max` voor hun tool- en runtimelagen.
 Maven buiten Docker gebruikt daarnaast de bestaande setup-java-cache.
 

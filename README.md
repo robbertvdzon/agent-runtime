@@ -38,7 +38,7 @@ een eigen bearercredential en mogen alleen projectcredentials onder respectievel
   management-API en ingebedde Flutter Web-monitor;
 - `agent-runtime-worker`: Kotlin-worker voor Codex, Claude, Dockeruitvoering, projectcredentials en
   gecontroleerde Git-publicatie;
-- `execution-images`: ARM64 execution-image met agent-CLI's, browser, buildtools,
+- `execution-images`: execution-image (ARM64 en AMD64) met agent-CLI's, browser, buildtools,
   OpenShift/Kubernetes-CLI's en databaseclients;
 - `monitor-ui`: responsive Flutter Web-beheerinterface;
 - `deploy`: Kustomize-overlays, Argo CD Applications, Sealed Secrets, PostgreSQL en backups.
@@ -289,6 +289,51 @@ launchctl bootout gui/$(id -u)/nl.vdzon.agent-runtime.worker
 ./deploy/macos/install-worker-launch-agent.sh uninstall
 ```
 
+## Worker op een Linux-server
+
+Een Intel- of AMD-server met Ubuntu Server kan dezelfde worker draaien. Docker Engine draait
+daar zonder virtuele machine en de worker start als systemd-user-service bij het opstarten,
+zonder dat iemand inlogt.
+
+### Eenmalige hostinrichting
+
+`deploy/linux/setup-host.sh` installeert Docker Engine, JDK 21 en Maven, maakt het
+serviceaccount `agentruntime` aan, zet linger aan en zorgt dat een dichte laptopklep de machine
+niet laat sluimeren. Kopieer het script naar de server en voer het daar één keer uit:
+
+```bash
+sudo bash setup-host.sh
+```
+
+Het serviceaccount krijgt UID 1001, gelijk aan de user `agent` in de execution-image. Docker
+Desktop op macOS verbergt bestandseigenaren voor de container, Docker Engine op Linux niet. De
+worker schrijft secrets en werkmappen owner-only weg, dus bij een andere UID kan de container
+ze niet lezen. De installer controleert dit bij `check` en `install`.
+
+### Configureren, bouwen en installeren
+
+Log in als `agentruntime` en clone de repository op een vaste plek. Providercredentials en
+`properties.env` werken zoals op macOS; gebruik een eigen `AR_WORKER_ID` en absolute paden
+onder `/home/agentruntime`. Stem de slots af op de machine: iedere container mag 8 GB en vier
+cores gebruiken.
+
+```bash
+mvn -B --no-transfer-progress -pl agent-runtime-worker -am clean package
+./deploy/linux/install-worker-service.sh check
+./deploy/linux/install-worker-service.sh install
+```
+
+### Status, logs en beheer
+
+```bash
+systemctl --user status agent-runtime-worker
+tail -F work/logs/worker.log work/logs/worker-error.log
+systemctl --user restart agent-runtime-worker
+./deploy/linux/install-worker-service.sh uninstall
+```
+
+Lokale transcriptie met whisper.cpp is op Linux niet ingericht; laat `AR_WHISPER_MODELS` leeg.
+
 ## API
 
 Het externe contract staat in
@@ -375,10 +420,11 @@ Een push naar `main` start repositoryverificatie voor Flutter, Maven, Docker en 
 Kustomize-overlays. Na alle controles bouwt en publiceert de verificatiejob de serverimage één keer
 (`linux/amd64`), met een persistente Docker-laagcache. Daarbij verpakt `Dockerfile.runtime`
 de al door Maven geteste JAR, zonder opnieuw dependencies te downloaden of te compileren.
-De execution-image draait alleen op
-Apple Silicon en wordt native op `ubuntu-24.04-arm` gebouwd. De immutable versie
-`tree-<git-tree-id van execution-images>` staat los van serverreleases: als die tag al
-bestaat, wordt er niets gebouwd. `main` blijft de compatibele standaard voor workers;
+De execution-image wordt per architectuur native gebouwd: `linux/arm64` op `ubuntu-24.04-arm`
+voor Apple Silicon en `linux/amd64` op `ubuntu-24.04` voor Intel-servers. Beide worden als één
+manifest gepubliceerd, zodat iedere worker dezelfde tag gebruikt. De immutable versie
+`tree-<git-tree-id van execution-images>` staat los van serverreleases: een architectuur
+waarvan de tag al bestaat, wordt niet opnieuw gebouwd. `main` blijft de compatibele standaard voor workers;
 `deploy/execution-image.txt` legt de immutable versie vast voor expliciete
 `AR_EXECUTION_IMAGE`-configuratie en rollback. De vervolgworkflow pint alleen een nieuw
 gepubliceerde serverimage voor Argo CD.

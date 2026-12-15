@@ -1,0 +1,21 @@
+[Unit]
+Description=Agent Runtime worker
+Documentation=https://github.com/robbertvdzon/agent-runtime
+
+[Service]
+Type=simple
+WorkingDirectory=__REPOSITORY_ROOT__
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# Met linger start de user-manager bij het opstarten mogelijk eerder dan Docker.
+ExecStartPre=/bin/sh -c 'until docker info >/dev/null 2>&1; do sleep 2; done'
+ExecStart=__JAVA_BIN__ -jar __WORKER_JAR__
+# Een JVM die op SIGTERM stopt, eindigt met 143; dat is een gewone stop.
+SuccessExitStatus=143
+Restart=always
+RestartSec=10
+TimeoutStartSec=300
+StandardOutput=append:__STDOUT_PATH__
+StandardError=append:__STDERR_PATH__
+
+[Install]
+WantedBy=default.target

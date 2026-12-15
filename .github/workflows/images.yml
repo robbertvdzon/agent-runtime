@@ -7,13 +7,16 @@ concurrency:
   group: runtime-images-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: true
 jobs:
-  execution:
+  execution-build:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
-    runs-on: ubuntu-24.04-arm
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
+    strategy:
+      matrix:
+        include:
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+          - {arch: amd64, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
         with: {ref: '${{ github.event.workflow_run.head_sha || github.sha }}'}
@@ -21,9 +24,11 @@ jobs:
         with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
       - name: Resolve independent execution image version
         id: version
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           # Git tree ID includes every build input, including pinned tool versions.
-          tag="tree-$(git rev-parse HEAD:execution-images)"
+          tag="tree-$(git rev-parse HEAD:execution-images)-$ARCH"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           image="ghcr.io/$GITHUB_REPOSITORY_OWNER/agent-runtime-execution:$tag"
           if docker manifest inspect "$image" >/tmp/execution-manifest.log 2>&1; then
@@ -36,17 +41,36 @@ jobs:
           fi
       - uses: docker/setup-buildx-action@v3
         if: steps.version.outputs.build == 'true'
-      - name: Build execution tools natively for Apple Silicon
+      - name: Build execution tools natively for this architecture
         if: steps.version.outputs.build == 'true'
         uses: docker/build-push-action@v6
         with:
           context: execution-images
           file: execution-images/Dockerfile
-          platforms: linux/arm64
+          platforms: linux/${{ matrix.arch }}
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/agent-runtime-execution:${{ steps.version.outputs.tag }}
-          cache-from: type=gha,scope=runtime-execution-arm64
-          cache-to: type=gha,mode=max,scope=runtime-execution-arm64
+          cache-from: type=gha,scope=runtime-execution-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=runtime-execution-${{ matrix.arch }}
+
+  execution:
+    needs: execution-build
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ github.event.workflow_run.head_sha || github.sha }}'}
+      - uses: docker/login-action@v3
+        with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
+      - name: Publish one manifest for Apple Silicon and Intel workers
+        id: version
+        run: |
+          tag="tree-$(git rev-parse HEAD:execution-images)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          image="ghcr.io/$GITHUB_REPOSITORY_OWNER/agent-runtime-execution"
+          # imagetools changes a manifest only; no image layers are downloaded.
+          docker buildx imagetools create -t "$image:$tag" "$image:$tag-arm64" "$image:$tag-amd64"
       - name: Update worker compatibility tag only for the current main release
         env:
           RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -55,7 +79,6 @@ jobs:
           git fetch --no-tags origin main
           if [[ "$(git rev-parse FETCH_HEAD)" != "$RELEASE_SHA" ]]; then exit 0; fi
           image="ghcr.io/$GITHUB_REPOSITORY_OWNER/agent-runtime-execution"
-          # imagetools changes a manifest only; no image layers are downloaded.
           docker buildx imagetools create -t "$image:main" "$image:$EXECUTION_TAG"
 
   pin-release:
