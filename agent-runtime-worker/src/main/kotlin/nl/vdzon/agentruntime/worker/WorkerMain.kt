@@ -53,6 +53,8 @@ data class WorkerConfig(
     /** Optional logins used exclusively by the usage probes. */
     val claudeUsageLoginDir: Path? = null,
     val codexUsageLoginDir: Path? = null,
+    /** Only for a login directory that no other program uses. */
+    val codexLoginRefresh: Boolean = false,
 ) {
     init {
         require(applicationSlots + repositorySlots + transcriptionSlots in 1..256) { "Total worker slots must be between 1 and 256." }
@@ -107,6 +109,9 @@ data class WorkerConfig(
                 values["AR_CLAUDE_ACCOUNT_ALIAS"]?.takeIf(String::isNotBlank) ?: "default",
                 values["AR_CLAUDE_USAGE_LOGIN_DIR"]?.takeIf(String::isNotBlank)?.let(Path::of),
                 values["AR_CODEX_USAGE_LOGIN_DIR"]?.takeIf(String::isNotBlank)?.let(Path::of),
+                values["AR_CODEX_LOGIN_REFRESH"]?.takeIf(String::isNotBlank)?.let {
+                    it.toBooleanStrictOrNull() ?: error("AR_CODEX_LOGIN_REFRESH must be true or false.")
+                } ?: false,
             )
         }
 
@@ -148,6 +153,7 @@ fun main(args: Array<String>) {
     cleanupOrphanAttempts(config.workRoot, emptySet())
     v2Executor.register()
     v2Executor.startSubscriptionUsage()
+    config.codexCredentials?.takeIf { config.codexLoginRefresh }?.let { CodexLoginRefresh(it, config.workRoot, mapper, DockerProbeRunner(config.executionImage)).start() }
     val slots = WorkerSlots(config.applicationSlots, config.repositorySlots, config.transcriptionSlots)
     val pool = java.util.concurrent.Executors.newCachedThreadPool { runnable -> Thread(runnable, "v2-job").apply { isDaemon = false } }
     println("Agent Runtime worker slots: application=${config.applicationSlots}, repository=${config.repositorySlots}, transcription=${config.transcriptionSlots}.")
