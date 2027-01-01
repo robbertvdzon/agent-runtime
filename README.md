@@ -406,7 +406,8 @@ beheertoken-noodroute.
 
 Zie [Verbruiksregistratie](docs/verbruiksregistratie.md) voor de verwerking van
 tokens bij mislukte en afgebroken uitvoeringen en de betekenis van onbekend of
-gedeeltelijk geregistreerd verbruik.
+gedeeltelijk geregistreerd verbruik. [Abonnementsgebruik meten](docs/abonnementsgebruik.md)
+beschrijft de gemeten accountpercentages en de instellingen op workers.
 
 De monitorbuild gebruikt geen service-worker. De appbundle heeft per inhoud een nieuwe
 bestandsnaam; uitsluitend dat content-gehashte bestand wordt immutable gecachet. Alle API-GET's
@@ -439,6 +440,7 @@ Zie [deployment en operatie](docs/deployment-en-operatie.md) voor cache- en vers
 
 - [Jobs en uitvoering](docs/jobs-en-uitvoering.md)
 - [Providerlimieten en capaciteit](docs/providerlimieten-en-capaciteit.md)
+- [Abonnementsgebruik meten](docs/abonnementsgebruik.md)
 - [Architectuur en beveiliging](docs/architectuur-en-beveiliging.md)
 - [Beheerinterface](docs/beheerinterface.md)
 - [Deployment en operatie](docs/deployment-en-operatie.md)

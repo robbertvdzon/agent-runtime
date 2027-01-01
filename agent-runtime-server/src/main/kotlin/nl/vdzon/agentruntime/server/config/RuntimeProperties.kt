@@ -5,6 +5,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 enum class RuntimeEnvironment { LOCAL, ACCEPTANCE, PRODUCTION }
 
+/** A known plan; [target] and [factor] configure the estimate for a cheaper plan. */
+data class SubscriptionPlanProperties(
+    var vendorId: String = "",
+    var planType: String = "",
+    var label: String = "",
+    var target: String = "",
+    var factor: Double = 0.0,
+    var official: Boolean = false,
+    var source: String = "",
+    var note: String = "",
+)
+
 @ConfigurationProperties("agent-runtime")
 data class RuntimeProperties(
     var environment: RuntimeEnvironment = RuntimeEnvironment.LOCAL,
@@ -62,6 +74,10 @@ data class RuntimeProperties(
     var elevenLabsBaseUrl: String = "https://api.elevenlabs.io",
     var apiExecutorConcurrency: Int = 6,
     var ffmpegBinary: String = "ffmpeg",
+    var subscriptionUsageRetentionDays: Long = 400,
+    /** Vendor to plan type, used only when the provider itself does not report the plan. */
+    var configuredPlanTypes: Map<String, String> = emptyMap(),
+    var subscriptionPlans: List<SubscriptionPlanProperties> = emptyList(),
 ) {
     @PostConstruct
     fun validate() {
@@ -103,6 +119,8 @@ data class RuntimeProperties(
         require(objectStoreMinFreeBytes >= 0)
         require(v2ResultMaxBytes in 1..5L * 1024 * 1024)
         require(apiExecutorConcurrency in 1..32)
+        require(subscriptionUsageRetentionDays >= 90) { "Subscription usage must be retained for at least 90 days." }
+        require(subscriptionPlans.all { it.target.isBlank() || (it.factor.isFinite() && it.factor > 0) }) { "A cheaper plan requires a positive conversion factor." }
     }
 
     fun allowedAdminEmails(): Set<String> = adminEmails.split(',').map(String::trim).map(String::lowercase).filter(String::isNotBlank).toSet()

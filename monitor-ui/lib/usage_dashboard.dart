@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'subscription_usage.dart';
+
 const _ink = Color(0xff203c32);
 const _muted = Color(0xff697c72);
 const _line = Color(0xffe1e9e4);
@@ -103,8 +105,10 @@ class UsageDashboard extends StatefulWidget {
     super.key,
     required this.load,
     required this.selection,
+    this.showSubscriptions = false,
   });
   final Future<Map<String, dynamic>> Function(String path) load;
+  final bool showSubscriptions;
   final UsageSelection selection;
   @override
   State<UsageDashboard> createState() => UsageDashboardState();
@@ -113,6 +117,8 @@ class UsageDashboard extends StatefulWidget {
 class UsageDashboardState extends State<UsageDashboard> {
   List<UsageRow>? rows;
   List<String> projects = [];
+  List<Map<String, dynamic>> providerUsage = [];
+  final subscriptions = GlobalKey<SubscriptionUsageSectionState>();
   bool loading = true;
   String? error;
   int request = 0;
@@ -139,6 +145,8 @@ class UsageDashboardState extends State<UsageDashboard> {
       error = null;
       if (newPeriod) rows = null;
     });
+    // The subscription section has its own range and refreshes independently.
+    if (!newPeriod) subscriptions.currentState?.reload();
     try {
       final data = await widget.load(
         Uri(
@@ -157,6 +165,8 @@ class UsageDashboardState extends State<UsageDashboard> {
       setState(() {
         rows = nextRows;
         projects = (data['projects'] as List).cast<String>();
+        providerUsage = (data['providerUsage'] as List? ?? const [])
+            .cast<Map<String, dynamic>>();
         final currencies = _currencies;
         if (!currencies.contains(selection.currency)) {
           selection.currency = currencies.first;
@@ -254,6 +264,26 @@ class UsageDashboardState extends State<UsageDashboard> {
             style: const TextStyle(color: _muted),
           ),
           const SizedBox(height: 24),
+          if (widget.showSubscriptions)
+            // Keep measurements and chart choices while a project is open.
+            Offstage(
+              offstage: selection.project != null,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 32),
+                child: SubscriptionUsageSection(
+                  key: subscriptions,
+                  load: widget.load,
+                ),
+              ),
+            ),
+          if (widget.showSubscriptions && selection.project == null)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Text(
+                'Verbruikswaarde en API-kosten',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              ),
+            ),
           LayoutBuilder(
             builder: (context, constraints) => Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -390,8 +420,24 @@ class UsageDashboardState extends State<UsageDashboard> {
             else
               _modelList(own, totals),
             const SizedBox(height: 20),
+            ProviderUsageTable(
+              rows: providerUsage
+                  .where(
+                    (r) =>
+                        (selection.project == null ||
+                            r['project'] == selection.project) &&
+                        switch (selection.source) {
+                          UsageSource.all => true,
+                          UsageSource.api => r['kind'] == 'API',
+                          UsageSource.subscription =>
+                            r['kind'] == 'SUBSCRIPTION',
+                        },
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 20),
             const Text(
-              'API & abonnement · per startdatum van de uitvoering · Europe/Amsterdam\nInclusief retries. Lokale uitvoeringen, mocks en v1-jobs vallen buiten dit overzicht.',
+              'API & abonnement · per startdatum van de uitvoering · Europe/Amsterdam\nInclusief retries. Bedragen zijn exclusief lokale uitvoeringen; mocks en v1-jobs vallen buiten dit overzicht.',
               style: TextStyle(fontSize: 11, color: _muted, height: 1.6),
             ),
             const SizedBox(height: 16),
@@ -428,7 +474,7 @@ class UsageDashboardState extends State<UsageDashboard> {
             : apiTotals.amount(currency),
         note: selection.source == UsageSource.subscription
             ? 'Buiten dit filter'
-            : 'Gerapporteerd of berekend via API-tarieven',
+            : 'Werkelijke kosten, gerapporteerd of berekend via API-tarieven',
         dot: _api,
       ),
       _Stat(

@@ -64,6 +64,22 @@ exclusief; beide gebruiken een ISO-8601-tijdstip.
 
 ## Gebruik & kosten
 
+### Abonnementsgebruik
+
+Bovenaan staan per provideraccount de werkelijk gemelde percentages: verbruikt, resterend en de
+tijd tot de reset. Een balk is groen onder 70%, oranje vanaf 70% en rood vanaf 90%; vanaf 70% staat
+er ook tekst bij. **Onbekend** betekent dat er geen actuele meting is, niet dat het verbruik nul is.
+De grafiek toont 24 uur of 7, 30 of 90 dagen. Lijnen zijn afzonderlijk uit te zetten, een
+stippellijn markeert een reset en een onderbreking betekent dat er niet is gemeten. Aanwijzen,
+aantikken of Vorige/Volgende meting toont het exacte percentage en tijdstip. Lange periodes zijn
+uitgedund met de hoogste echte meting per interval.
+
+**Simuleer** schat of een goedkoper abonnement volstaat. Metingen, conversiefactoren en
+beperkingen staan in [Abonnementsgebruik meten](abonnementsgebruik.md). Deze sectie heeft een eigen
+periode en staat los van de bedragen hieronder.
+
+### Verbruikswaarde en API-kosten
+
 Het kostenoverzicht toont alle geconfigureerde en historisch aangetroffen v2-projecten, ook
 zonder gebruik. Eén periodekeuze geldt voor totalen, projectranglijst, tijdlijn en modeldetails.
 Snelle keuzes zijn de laatste 7, 30 of 90 dagen, deze maand en vorige maand. Een eigen periode
@@ -81,7 +97,9 @@ Vorige/Volgende periode tonen exacte bedragen. Kleine bedragen worden als bijvoo
 Een run is een technische **uitvoering (attempt)**, inclusief retries en mislukte uitvoeringen.
 Bedragen en metingen worden toegeschreven aan de startdatum van die uitvoering. Verversen kan
 het bedrag van een nog draaiende uitvoering aanvullen. Lokale uitvoeringen, mocks, v1-jobs en
-jobs die nog niet gestart zijn vallen buiten dit kostenoverzicht.
+jobs die nog niet gestart zijn vallen buiten dit kostenoverzicht. De tabel **Gebruik per provider
+en model** telt lokale uitvoeringen wel mee. Zij toont per project het aantal runs en het aandeel,
+met onderscheid tussen abonnement, API en lokaal, en volgt de gekozen periode, bron en het project.
 
 De drie totalen onderscheiden:
 
@@ -191,6 +209,7 @@ GET  /v2/management/jobs/{jobId}/attachments/{objectId}
 GET  /v2/management/jobs/{jobId}/artifacts/{objectId}
 GET  /v2/management/workers
 GET  /v2/management/usage/dashboard?from=2026-09-01&through=2026-09-15&timeZone=Europe/Amsterdam
+GET  /v2/management/usage/subscriptions?hours=168
 GET  /v2/management/consumers?from=&until=
 GET  /v2/management/usage/summary?from=&until=&groupBy=TENANT,VENDOR,MODEL,MODE,TASK_TYPE
 ```

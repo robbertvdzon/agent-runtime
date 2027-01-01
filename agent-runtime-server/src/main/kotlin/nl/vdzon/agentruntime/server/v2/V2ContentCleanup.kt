@@ -33,6 +33,10 @@ class V2ContentCleanup(
             "DELETE FROM runtime_v2_event WHERE event_type='LOG_MESSAGE' AND created_at<?",
             V2JobStore.utc(Instant.now().minusSeconds(properties.monitorLogRetentionDays * 86_400)),
         )
+        jdbc.update(
+            "DELETE FROM runtime_v2_subscription_usage WHERE observed_at<?",
+            V2JobStore.utc(Instant.now().minusSeconds(properties.subscriptionUsageRetentionDays * 86_400)),
+        )
     }
 
     private fun expiredJobIds(): List<String> = jdbc.query(

@@ -57,6 +57,10 @@ class V2WorkerUsageTest {
             progressEvent = """{"type":"ar.ollama.phase","stage":"repair","attempt":1}""")
     }
 
+    @Test fun `a usage measurement error leaves the regular job result untouched`(@TempDir root: Path) {
+        exercise(root, "MODEL_OUTPUT_NOT_JSON", 0, "not JSON", progressEvent = """{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":"broken"}}""")
+    }
+
     private fun exercise(root: Path, expectedError: String, exit: Int, output: String?, requiredArtifact: Boolean = false, mistral: Boolean = false, failureCode: String? = null, limitEvent: String? = null, ollama: Boolean = false, progressEvent: String? = null) {
         val calls = CopyOnWriteArrayList<Pair<String, JsonNode>>()
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)

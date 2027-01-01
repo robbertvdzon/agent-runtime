@@ -94,3 +94,30 @@ agent-runtime:
   eleven-labs-base-url: ${AR_ELEVENLABS_BASE_URL:https://api.elevenlabs.io}
   api-executor-concurrency: ${AR_API_EXECUTOR_CONCURRENCY:6}
   ffmpeg-binary: ${AR_FFMPEG_BINARY:ffmpeg}
+  subscription-usage-retention-days: ${AR_SUBSCRIPTION_USAGE_RETENTION_DAYS:400}
+  configured-plan-types:
+    # Claude Code does not report the Max tier, so the plan is declared here.
+    anthropic: ${AR_CLAUDE_PLAN_TYPE:max_5x}
+  subscription-plans:
+    - vendor-id: anthropic
+      plan-type: max_5x
+      label: Claude Max 5x
+      target: Claude Pro
+      factor: ${AR_CLAUDE_DOWNGRADE_FACTOR:5}
+      official: true
+      source: https://claude.com/pricing
+      note: Anthropic vermeldt 5x voor zowel het vijfuurs- als het weekvenster. Fable is op Pro niet inbegrepen.
+    - vendor-id: anthropic
+      plan-type: pro
+      label: Claude Pro
+    - vendor-id: openai
+      plan-type: prolite
+      label: ChatGPT Pro 100
+      target: ChatGPT Plus
+      factor: ${AR_CODEX_DOWNGRADE_FACTOR:5}
+      official: false
+      source: https://learn.chatgpt.com/docs/pricing
+      note: OpenAI publiceert geen verhouding; 5x is een aanname op basis van het prijsverschil. Plus heeft ook een vijfuurslimiet, die op Pro niet wordt gemeten.
+    - vendor-id: openai
+      plan-type: plus
+      label: ChatGPT Plus

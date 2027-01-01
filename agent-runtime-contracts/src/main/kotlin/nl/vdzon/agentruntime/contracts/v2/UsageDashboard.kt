@@ -9,6 +9,8 @@ data class UsageDashboardResponse(
     val timeZone: String,
     val projects: List<String>,
     val rows: List<UsageDashboardRow>,
+    /** Attempts per project and model over the whole period, including local models. */
+    val providerUsage: List<ProviderUsageRow>,
 )
 
 data class UsageDashboardRow(

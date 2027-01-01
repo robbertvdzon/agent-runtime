@@ -31,6 +31,7 @@ class V2WorkerExecutor(private val config: WorkerConfig, private val mapper: Obj
     private val verification = V2VerificationSupport()
     @Volatile private var enabled = false
     private val transcriber = V2LocalTranscriber(config, client)
+    private val subscriptionUsage = SubscriptionUsageMonitor.create(config, mapper) { client.subscriptionUsage(AppendSubscriptionUsageRequest(bootId, it)) }
     private val capabilities: Set<ExecutorCapability> = buildSet {
         config.advertisedModels[Provider.CODEX].orEmpty().forEach { model ->
             add(ExecutorCapability("openai", model, ExecutionMode.SUBSCRIPTION, setOf(TaskType.STRUCTURED_GENERATION, TaskType.REPOSITORY_AGENT)))
@@ -64,6 +65,8 @@ class V2WorkerExecutor(private val config: WorkerConfig, private val mapper: Obj
             false
         }
     }
+
+    fun startSubscriptionUsage() = subscriptionUsage.start()
 
     fun claim(jobKinds: Set<JobKind>? = null, taskTypes: Set<TaskType>? = null, waitSeconds: Int = 2): ClaimedJob? =
         if (!enabled) null else client.claim(ClaimRequest(bootId, capabilities, waitSeconds, jobKinds, taskTypes))
@@ -480,6 +483,7 @@ ${if (artifactInstructions.isBlank()) "No output artifacts are declared." else "
                 process.inputStream.bufferedReader().useLines { lines -> lines.forEach { line ->
                     roundUsage.observe(line)
                     limitTracker.observe(line)
+                    subscriptionUsage.observeRun(provider, line)
                     if (engine == "OLLAMA") ollamaProgress(line, mapper)?.let(pendingProgress::set)
                     val cleaned = redactProviderEvent(line, mapper)
                     if (cleaned.isNotBlank()) transcript.append(cleaned)
@@ -561,6 +565,7 @@ class V2RuntimeClient(private val config: WorkerConfig, private val mapper: Obje
     internal fun log(claim: ClaimedJob, chunk: TranscriptChunk) { post("/v2/workers/${config.workerId}/jobs/${claim.job.id}/attempts/${claim.attempt.id}/logs", AppendLogRequest(claim.fencingToken, chunk.eventId, LogKind.AGENT_TEXT, chunk.text, chunk.streamId, chunk.final, chunk.observedAt), Void::class.java) }
     fun audioUsage(claim: ClaimedJob, seconds: Long) { post("/v2/workers/${config.workerId}/jobs/${claim.job.id}/attempts/${claim.attempt.id}/usage-events", AppendUsageRequest(claim.fencingToken, UUID.randomUUID().toString(), Instant.now(), listOf(UsageMetricValue(UsageMetric.AUDIO_INPUT_SECONDS, seconds.toString(), UsageUnit.SECOND)), source = UsageSource.WORKER_MEASURED), Void::class.java) }
     fun providerLimit(claim: ClaimedJob, observation: ProviderLimitObservation) { post("/v2/workers/${config.workerId}/jobs/${claim.job.id}/attempts/${claim.attempt.id}/provider-limits", AppendProviderLimitRequest(claim.fencingToken,observation), Void::class.java) }
+    fun subscriptionUsage(request: AppendSubscriptionUsageRequest) { post("/v2/workers/${config.workerId}/subscription-usage", request, Void::class.java) }
     fun usage(claim: ClaimedJob, request: AppendUsageRequest) { post("/v2/workers/${config.workerId}/jobs/${claim.job.id}/attempts/${claim.attempt.id}/usage-events", request, Void::class.java) }
     fun submit(claim: ClaimedJob, result: JsonNode, objectIds: Set<String>, repositoryResult: RepositoryResult?, verificationResult: VerificationResult?) { post("/v2/workers/${config.workerId}/jobs/${claim.job.id}/attempts/${claim.attempt.id}/result", SubmitResultRequest(claim.fencingToken, result, objectIds, repositoryResult, verificationResult), Void::class.java) }
     fun preparePublication(claim: ClaimedJob, result: JsonNode, objectIds: Set<String>, repositoryResult: RepositoryResult, verificationResult: VerificationResult?) { post("/v2/workers/${config.workerId}/jobs/${claim.job.id}/attempts/${claim.attempt.id}/repository-publication", PrepareRepositoryPublicationRequest(claim.fencingToken, result, objectIds, repositoryResult, verificationResult), RepositoryPublicationIntentView::class.java) }

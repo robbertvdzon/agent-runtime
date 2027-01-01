@@ -5,6 +5,9 @@ HKH beheert vragen, volledige zoekflows, campagnes, maximaal één campagne per 
 wachten/hervatten over meerdere zoekopdrachten. Agent Runtime voert de afzonderlijke jobs uit.
 Provider, model en mode blijven expliciet per job gekozen; er is geen automatische fallback.
 
+De percentages van een heel abonnement staan los van deze jobevents; zie
+[Abonnementsgebruik meten](abonnementsgebruik.md).
+
 ## Limietwaarnemingen lezen
 
 Lees `GET /v2/jobs/{jobId}/events?afterSequence=...` of
