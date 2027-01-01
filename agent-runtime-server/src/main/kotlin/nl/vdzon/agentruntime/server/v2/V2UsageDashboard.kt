@@ -99,6 +99,18 @@ class V2UsageDashboardService(private val jdbc: JdbcTemplate, private val proper
                 },
             )
         }.sortedWith(compareBy({ it.project }, { it.date }, { it.vendorId }, { it.model }, { it.mode }))
-        return UsageDashboardResponse(start, end, zone.id, projects, rows)
+        return UsageDashboardResponse(start, end, zone.id, projects, rows, providerUsage(args))
     }
+
+    /** Ollama is executed through an API contract, but runs on our own hardware. */
+    private fun providerUsage(period: Array<out Any>): List<ProviderUsageRow> = jdbc.query(
+        """SELECT j.tenant_id, a.vendor_id, a.model, a.execution_mode, COUNT(*) AS attempts
+            FROM runtime_v2_attempt a JOIN runtime_v2_job j ON j.id = a.job_id
+            WHERE a.started_at >= ? AND a.started_at < ? AND a.execution_mode IN ('API', 'SUBSCRIPTION', 'LOCAL')
+            GROUP BY j.tenant_id, a.vendor_id, a.model, a.execution_mode""",
+        { rs, _ -> ProviderUsageRow(rs.getString("tenant_id"), rs.getString("vendor_id"), rs.getString("model"),
+            if (rs.getString("vendor_id") == "ollama") ProviderUsageKind.LOCAL else ProviderUsageKind.valueOf(rs.getString("execution_mode")),
+            rs.getLong("attempts")) },
+        *period,
+    ).sortedWith(compareByDescending<ProviderUsageRow> { it.attemptCount }.thenBy { it.project }.thenBy { it.vendorId }.thenBy { it.model })
 }

@@ -648,6 +648,7 @@ class _MonitorShellState extends State<MonitorShell> {
         key: usageKey,
         load: _loadUsage,
         selection: usageSelection,
+        showSubscriptions: true,
       );
     }
     if (snapshot == null) {

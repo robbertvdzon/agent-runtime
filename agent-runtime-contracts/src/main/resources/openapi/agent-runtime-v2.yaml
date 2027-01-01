@@ -700,6 +700,26 @@ paths:
         '400': {$ref: '#/components/responses/ClientError'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /management/usage/subscriptions:
+    get:
+      operationId: getSubscriptionUsage
+      summary: Measured subscription percentages, history and downgrade configuration
+      description: |
+        Requires administrator access. Percentages are reported by the provider for the complete
+        account, including interactive sessions outside Agent Runtime. They are unrelated to
+        API-equivalent values or API costs. Readings of one account by several workers are
+        alternatives and are never summed. Missing measurements are absent, never zero.
+      parameters:
+        - {in: query, name: hours, schema: {type: integer, enum: [24, 168, 720, 2160], default: 168}, description: Chart range. Windows always cover 90 days.}
+      responses:
+        '200':
+          description: Current readings and history per account
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubscriptionUsageResponse'}
+        '400': {$ref: '#/components/responses/ClientError'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /management/prices:
     get:
       operationId: listPriceRates
@@ -800,6 +820,26 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/ClaimedJob'}
         '204': {description: No compatible job available}
+        '409': {$ref: '#/components/responses/Conflict'}
+
+  /workers/{workerId}/subscription-usage:
+    post:
+      operationId: appendSubscriptionUsage
+      summary: Store provider-reported subscription percentages
+      description: |
+        Independent of any job. At most one reading per vendor, account, limit and minute is
+        kept (the highest), which makes replays and concurrent workers idempotent.
+      parameters:
+        - $ref: '#/components/parameters/WorkerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppendSubscriptionUsageRequest'}
+      responses:
+        '204': {description: Readings stored or already present}
+        '400': {$ref: '#/components/responses/ClientError'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
 
   /workers/{workerId}/jobs/{jobId}/heartbeat:
@@ -1598,7 +1638,7 @@ components:
     UsageDashboardResponse:
       type: object
       additionalProperties: false
-      required: [from, through, timeZone, projects, rows]
+      required: [from, through, timeZone, projects, rows, providerUsage]
       properties:
         from: {type: string, format: date}
         through: {type: string, format: date}
@@ -1609,6 +1649,145 @@ components:
         rows:
           type: array
           items: {$ref: '#/components/schemas/UsageDashboardRow'}
+        providerUsage:
+          type: array
+          description: Attempts per project and model over the period, most used first. Unlike rows, this includes local models.
+          items: {$ref: '#/components/schemas/ProviderUsageRow'}
+
+    ProviderUsageRow:
+      type: object
+      additionalProperties: false
+      required: [project, vendorId, model, kind, attemptCount]
+      properties:
+        project: {type: string}
+        vendorId: {type: string}
+        model: {type: string}
+        kind: {type: string, enum: [SUBSCRIPTION, API, LOCAL], description: Ollama is LOCAL even though its jobs use execution mode API.}
+        attemptCount: {type: integer, format: int64, minimum: 1}
+
+    SubscriptionLimitType:
+      type: string
+      enum: [FIVE_HOUR, WEEK, MODEL_WEEK, OTHER]
+    SubscriptionUsageSource:
+      type: string
+      enum: [CLAUDE_RATE_LIMIT_EVENT, CLAUDE_USAGE_COMMAND, CODEX_ACCOUNT_RATE_LIMITS]
+
+    SubscriptionUsageObservation:
+      type: object
+      additionalProperties: false
+      required: [vendorId, accountKey, limitKey, limitType, usedPercent, observedAt, source]
+      properties:
+        vendorId: {type: string, pattern: '^[a-z][a-z0-9-]{0,99}$'}
+        accountKey: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,99}$', description: Non-sensitive pseudonym or alias; never an email address or provider account ID.}
+        limitKey: {type: string, pattern: '^[a-z0-9][a-z0-9_.:-]{0,99}$'}
+        limitType: {$ref: '#/components/schemas/SubscriptionLimitType'}
+        usedPercent: {type: number, minimum: 0, maximum: 10000, description: May exceed 100 when a limit is overrun.}
+        observedAt: {type: string, format: date-time, description: At most one day old.}
+        source: {$ref: '#/components/schemas/SubscriptionUsageSource'}
+        planType: {type: string, maxLength: 100, description: Only when reported by the provider.}
+        limitLabel: {type: string, maxLength: 160}
+        windowMinutes: {type: integer, minimum: 1, maximum: 527040}
+        resetsAt: {type: string, format: date-time}
+
+    AppendSubscriptionUsageRequest:
+      type: object
+      additionalProperties: false
+      required: [bootId, observations]
+      properties:
+        bootId: {type: string}
+        observations:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/SubscriptionUsageObservation'}
+
+    SubscriptionUsageResponse:
+      type: object
+      additionalProperties: false
+      required: [generatedAt, rangeHours, from, maxGapMinutes, windowDays, accounts, unmeasuredVendors]
+      properties:
+        generatedAt: {type: string, format: date-time}
+        rangeHours: {type: integer, enum: [24, 168, 720, 2160]}
+        from: {type: string, format: date-time}
+        maxGapMinutes: {type: integer, description: Points further apart have missing measurements between them.}
+        windowDays: {type: integer}
+        accounts:
+          type: array
+          items: {$ref: '#/components/schemas/SubscriptionAccountUsage'}
+        unmeasuredVendors:
+          type: array
+          description: Vendors offered in SUBSCRIPTION mode by a registered worker, without any measurement.
+          items: {type: string}
+
+    SubscriptionAccountUsage:
+      type: object
+      additionalProperties: false
+      required: [vendorId, accountKey, planLabel, planSource, lastObservedAt, limits]
+      properties:
+        vendorId: {type: string}
+        accountKey: {type: string}
+        planType: {type: string}
+        planLabel: {type: string}
+        planSource: {type: string, enum: [MEASURED, CONFIGURED, UNKNOWN]}
+        lastObservedAt: {type: string, format: date-time}
+        limits:
+          type: array
+          items: {$ref: '#/components/schemas/SubscriptionLimitUsage'}
+        simulation: {$ref: '#/components/schemas/SubscriptionDowngrade'}
+
+    SubscriptionLimitUsage:
+      type: object
+      additionalProperties: false
+      required: [limitKey, limitType, lastObservedAt, lastSource, series, windows]
+      properties:
+        limitKey: {type: string}
+        limitType: {$ref: '#/components/schemas/SubscriptionLimitType'}
+        limitLabel: {type: string}
+        windowMinutes: {type: integer}
+        usedPercent: {type: number, description: Absent when unknown, for example after an unobserved reset.}
+        resetsAt: {type: string, format: date-time}
+        lastObservedAt: {type: string, format: date-time}
+        lastSource: {$ref: '#/components/schemas/SubscriptionUsageSource'}
+        series:
+          type: array
+          description: Real readings. Long ranges keep the highest reading per interval and window.
+          items: {$ref: '#/components/schemas/SubscriptionUsagePoint'}
+        windows:
+          type: array
+          description: Peak per limit window in the last windowDays days on the current plan.
+          items: {$ref: '#/components/schemas/SubscriptionUsageWindow'}
+
+    SubscriptionUsagePoint:
+      type: object
+      additionalProperties: false
+      required: [at, usedPercent, window]
+      properties:
+        at: {type: string, format: date-time}
+        usedPercent: {type: number}
+        window: {type: integer, description: Increases by one whenever the limit was reset.}
+
+    SubscriptionUsageWindow:
+      type: object
+      additionalProperties: false
+      required: [firstObservedAt, lastObservedAt, peakPercent, peakObservedAt]
+      properties:
+        firstObservedAt: {type: string, format: date-time}
+        lastObservedAt: {type: string, format: date-time}
+        peakPercent: {type: number}
+        peakObservedAt: {type: string, format: date-time}
+        resetsAt: {type: string, format: date-time}
+
+    SubscriptionDowngrade:
+      type: object
+      additionalProperties: false
+      description: Estimate only; percentage on targetPlan is the measured percentage times factor.
+      required: [targetPlan, factor, official]
+      properties:
+        targetPlan: {type: string}
+        factor: {type: number, exclusiveMinimum: 0}
+        official: {type: boolean, description: True only if the provider publishes this ratio.}
+        source: {type: string}
+        note: {type: string}
 
     UsageDashboardRow:
       type: object

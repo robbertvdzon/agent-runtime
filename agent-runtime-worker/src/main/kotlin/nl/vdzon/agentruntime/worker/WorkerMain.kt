@@ -46,6 +46,13 @@ data class WorkerConfig(
     val ollamaModels: Set<String> = emptySet(),
     val ollamaBaseUrl: String = "http://host.docker.internal:11434/v1",
     val ollamaContextWindow: Int = 65536,
+    /** Zero disables active probes; readings from regular runs continue. */
+    val subscriptionUsageInterval: Duration = Duration.ofMinutes(5),
+    /** Same alias on every worker that uses the same Claude account. */
+    val claudeAccountAlias: String = "default",
+    /** Optional logins used exclusively by the usage probes. */
+    val claudeUsageLoginDir: Path? = null,
+    val codexUsageLoginDir: Path? = null,
 ) {
     init {
         require(applicationSlots + repositorySlots + transcriptionSlots in 1..256) { "Total worker slots must be between 1 and 256." }
@@ -54,6 +61,8 @@ data class WorkerConfig(
         require(ollamaModels.all { it.isNotBlank() && it.length <= 160 && !it.contains("cloud", ignoreCase = true) }) { "Only local Ollama models are supported." }
         val ollamaUri = URI.create(ollamaBaseUrl)
         require(ollamaUri.scheme in setOf("http", "https") && !ollamaUri.host.isNullOrBlank() && ollamaUri.userInfo == null && ollamaUri.query == null && ollamaUri.fragment == null) { "Invalid Ollama endpoint." }
+        require(subscriptionUsageInterval.isZero || subscriptionUsageInterval >= Duration.ofMinutes(1)) { "The subscription usage interval must be 0 or at least 60 seconds." }
+        require(claudeAccountAlias.matches(Regex("[a-z0-9][a-z0-9_-]{0,99}"))) { "The Claude account alias may contain lowercase letters, digits, - and _." }
         require(mistralModels.all { it == "glm-5-3" }) { "Only glm-5-3 is supported for Mistral." }
     }
 
@@ -92,6 +101,12 @@ data class WorkerConfig(
                 models("AR_OLLAMA_MODELS"),
                 values["AR_OLLAMA_BASE_URL"] ?: "http://host.docker.internal:11434/v1",
                 values["AR_OLLAMA_CONTEXT_WINDOW"]?.toIntOrNull() ?: 65536,
+                Duration.ofSeconds(values["AR_SUBSCRIPTION_USAGE_INTERVAL_SECONDS"]?.takeIf(String::isNotBlank)?.let {
+                    it.toLongOrNull() ?: error("AR_SUBSCRIPTION_USAGE_INTERVAL_SECONDS must be a number.")
+                } ?: 300),
+                values["AR_CLAUDE_ACCOUNT_ALIAS"]?.takeIf(String::isNotBlank) ?: "default",
+                values["AR_CLAUDE_USAGE_LOGIN_DIR"]?.takeIf(String::isNotBlank)?.let(Path::of),
+                values["AR_CODEX_USAGE_LOGIN_DIR"]?.takeIf(String::isNotBlank)?.let(Path::of),
             )
         }
 
@@ -132,6 +147,7 @@ fun main(args: Array<String>) {
     // Werkmappen van een vorige workerrun horen bij attempts die de server zelf laat verlopen.
     cleanupOrphanAttempts(config.workRoot, emptySet())
     v2Executor.register()
+    v2Executor.startSubscriptionUsage()
     val slots = WorkerSlots(config.applicationSlots, config.repositorySlots, config.transcriptionSlots)
     val pool = java.util.concurrent.Executors.newCachedThreadPool { runnable -> Thread(runnable, "v2-job").apply { isDaemon = false } }
     println("Agent Runtime worker slots: application=${config.applicationSlots}, repository=${config.repositorySlots}, transcription=${config.transcriptionSlots}.")

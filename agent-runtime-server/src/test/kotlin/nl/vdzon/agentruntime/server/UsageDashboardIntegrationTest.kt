@@ -73,6 +73,22 @@ class UsageDashboardIntegrationTest(
     }
 
     @Test
+    fun `provider usage separates subscriptions APIs and local models`() {
+        val retried = attempt("dashboard-mix", "2026-03-29T10:00:00Z", "SUBSCRIPTION")
+        attempt("dashboard-mix", "2026-03-29T11:00:00Z", "SUBSCRIPTION", job = retried.first, number = 2)
+        attempt("dashboard-mix", "2026-03-29T10:00:00Z", "API")
+        attempt("dashboard-mix", "2026-03-29T10:00:00Z", "LOCAL")
+        val ollama = attempt("dashboard-ollama", "2026-03-29T10:00:00Z", "API")
+        jdbc.update("UPDATE runtime_v2_attempt SET vendor_id='ollama' WHERE id=?", ollama.second)
+        attempt("dashboard-mix", "2026-03-29T10:00:00Z", "MOCK")
+        attempt("dashboard-mix", "2026-03-31T10:00:00Z", "API")
+        val usage = read().path("providerUsage")
+        val mix = usage.filter { it.path("project").asText() == "dashboard-mix" }
+        assertThat(mix.associate { it.path("kind").asText() to it.path("attemptCount").asInt() }).isEqualTo(mapOf("SUBSCRIPTION" to 2, "API" to 1, "LOCAL" to 1))
+        assertThat(usage.single { it.path("project").asText() == "dashboard-ollama" }.path("kind").asText()).isEqualTo("LOCAL")
+    }
+
+    @Test
     fun `empty periods keep configured projects and admin access is required`() {
         val result = read("2020-01-01", "2020-01-01")
         assertThat(result.path("rows")).isEmpty()
