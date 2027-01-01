@@ -138,6 +138,11 @@ AR_CLAUDE_MODELS=claude-sonnet-5-5,claude-opus-5-5,claude-sonnet-5,claude-opus-5
 eventuele `AR_REPOSITORY_<ALIAS>_URL`-instellingen. Paden zijn absoluut; `~` en `$HOME` worden niet
 uitgebreid. De Claude OAuth-token heeft voorrang op `AR_CLAUDE_CREDENTIALS_DIR`. Verwijder de
 providerregel voor een provider die deze worker niet aanbiedt.
+
+Een Codex-login is tien dagen geldig. Jobs krijgen een wegwerpkopie en kunnen hem dus niet blijvend
+vernieuwen. Met `AR_CODEX_LOGIN_REFRESH=true` doet de worker dat zelf na vijf dagen, zonder
+modelaanroep. Zet dit alleen aan als geen ander programma of andere worker dezelfde login gebruikt,
+dus niet voor je eigen `~/.codex`. Zie het [runbook](docs/runbook.md#codex-login-van-een-worker).
 De v2-worker adverteert uitsluitend modellen uit `AR_CODEX_MODELS`, `AR_CLAUDE_MODELS` en `AR_MISTRAL_MODELS`; zonder
 die expliciete lijst claimt hij voor die provider geen v2-job. De Runtime kiest nooit een fallbackmodel.
 

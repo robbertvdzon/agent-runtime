@@ -93,6 +93,23 @@ afgewezen kandidaat wordt niet bewaard. Los een structurele prompt-/schemafout b
 Een handmatige beheerretry start een nieuwe technische uitvoering en behoudt de historie; gebruik
 hem niet om een deterministische contractfout eindeloos te herhalen.
 
+## Codex-login van een worker
+
+Met `AR_CODEX_LOGIN_REFRESH=true` controleert de worker ieder uur of de login in
+`AR_CODEX_CREDENTIALS_DIR` vijf dagen oud is. Codex vernieuwt dan een private kopie; pas na controle
+vervangt de worker het origineel in één stap. Lopende jobs houden hun eigen, nog geldige kopie. Na
+succes staat `The Codex login of this worker was refreshed.` in `worker.log`.
+
+Staat in `worker-error.log` `The Codex login could not be refreshed`, dan probeert de worker het ieder
+uur opnieuw. Ook na langdurige uitval of een ingetrokken login kan opnieuw aanmelden nodig zijn:
+
+```bash
+docker run --rm -it -v /home/agentruntime/.codex:/login -e CODEX_HOME=/login --entrypoint codex ghcr.io/robbertvdzon/agent-runtime-execution:main login --device-auth
+```
+
+Een herstart is daarna niet nodig. Gebruik één login per worker: een vernieuwing elders kan deze
+login ongeldig maken.
+
 ## Harde uitvoeringstime-out
 
 `EXECUTION_TIMEOUT` is server-authoritatief. Controleer attemptdeadline, providerduur en lokale
